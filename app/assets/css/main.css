@@ -5,21 +5,130 @@
 
 :root {
   color-scheme: dark;
-  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
-  background: #000;
-  color: #fff;
+  --color-bg: #000000;
+  --color-surface: rgb(16, 16, 16);
+  --color-surface-elevated: oklch(0.21 0 23.7884);
+  --color-text: oklch(0.9 0 23.7884);
+  --color-text-muted: oklch(0.65 0 23.7884);
+  --color-text-dim: oklab(0.9 0 0 / 0.5);
+  --color-text-bright: rgb(255, 255, 255);
+  --color-text-heading-soft: oklch(0.85 0 23.7884);
+  --color-accent: oklch(0.85 0.18 250.132);
+  --color-accent-bright: oklch(0.9 0.04 250.132);
+  --color-accent-surface: oklch(0.25 0.06 250.132);
+  --color-accent-surface-hover: oklch(0.3 0.08 250.132);
+  --color-accent-glow-12: oklch(0.85 0.18 250.132 / 0.12);
+  --color-accent-glow-06: oklch(0.85 0.18 250.132 / 0.06);
+  --color-accent-glow-55: oklch(0.85 0.18 250.132 / 0.55);
+  --color-accent-glow-25: oklch(0.85 0.18 250.132 / 0.25);
+  --color-accent-inset: oklab(0.92 -0.0169925 -0.047024 / 0.08);
+  --color-border: oklab(0.999994 0.0000455678 0.0000200868 / 0.1);
+  --color-border-strong: oklch(0.3 0 23.7884);
+  --color-border-glass: oklab(0.999994 0.0000455678 0.0000200868 / 0.15);
+  --color-border-hover: oklab(0.999994 0.0000455678 0.0000200868 / 0.2);
+  --color-overlay-header: oklab(0 0 0 / 0.8);
+  --color-hover-surface: oklab(0.999994 0.0000455678 0.0000200868 / 0.08);
+  --color-glass-fill: oklab(0.999994 0.0000455678 0.0000200868 / 0.05);
+  --color-footer-surface: oklab(0.254717 0 0);
+  --color-footer-surface-border: oklab(0.342 0 0 / 0.5);
+  --color-footer-icon: oklab(0.669811 0 0);
+  --color-footer-hover: oklab(0.3 0 0);
+  --color-cta-dark-from: oklab(0.233 0 0);
+  --color-cta-dark-to: oklab(0.21 0 0);
+  --color-cta-dark-hover-from: oklab(0.26 0 0);
+  --color-cta-dark-hover-to: oklab(0.22 0 0);
+  --color-cta-accent-from: oklab(0.250097 -0.00940364 -0.026023);
+  --color-cta-accent-to: oklab(0.23 -0.00917597 -0.0253929);
+  --color-inset-highlight: oklab(1 0 0 / 0.08);
+  --color-inset-shadow: oklab(1 0 0 / 0.07);
+  --color-inset-highlight-strong: oklab(1 0 0 / 0.2);
+  --color-toggle-track: oklab(0.21 0 0);
+  --color-toggle-active-text: oklch(0.2 0 23.7884);
+  --color-toggle-active-from: oklch(0.95 0 23.7884);
+  --color-toggle-active-to: oklab(0.95 0 0 / 0.85);
+  --color-glow-radial-inner: rgba(255, 255, 255, 0.1);
+  --color-glow-radial-outer: rgba(0, 0, 0, 0);
+  --color-terminal-ok: #6ee7a0;
+  --color-terminal-dot-red: #ff5f57;
+  --color-terminal-dot-yellow: #febc2e;
+  --color-terminal-dot-green: #28c840;
+  --color-terminal-overlay-from: oklab(0 0 0 / 0.72);
+  --color-terminal-overlay-mid: oklab(0 0 0 / 0.88);
+  --color-terminal-overlay-to: oklab(0 0 0 / 0.94);
+  --color-terminal-text: oklab(1 0 0 / 0.82);
+  --color-terminal-user: oklab(1 0 0 / 0.92);
+  --color-terminal-agent: oklab(1 0 0 / 0.65);
+  --color-terminal-chrome: oklab(1 0 0 / 0.55);
+  --color-terminal-dot-idle: oklab(1 0 0 / 0.15);
+  --font-sans: Inter, system-ui, -apple-system, sans-serif;
+  --font-mono-terminal: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  --text-transform-default: none;
+  --text-transform-plan-label: uppercase;
+  --font-size-display-hero: 56px;
+  --font-size-display-section: 48px;
+  --font-size-display-section-sm: 36px;
+  --font-size-subtitle-lg: 24px;
+  --font-size-subtitle: 18px;
+  --font-size-body: 16px;
+  --font-size-ui: 14px;
+  --font-size-caption: 12px;
+  --font-size-terminal: 13px;
+  --font-size-price: 48px;
+  --font-weight-regular: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --line-height-display: 1.1;
+  --line-height-body: 1.625;
+  --line-height-body-tight: 1.55;
+  --line-height-ui: 1.5;
+  --letter-spacing-display: -0.025em;
+  --letter-spacing-heading: -0.02em;
+  --letter-spacing-plan: 0.04em;
+  --container-max: 1280px;
+  --content-max: 1200px;
+  --pricing-max: 480px;
+  --header-height: 64px;
+  --section-spacing: 96px;
+  --section-spacing-lg: 128px;
+  --gutter-desktop: 40px;
+  --gutter-mobile: 24px;
+  --scroll-margin: 100px;
+  --radius-sm: 9px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+  --radius-frame: 24px;
+  --radius-cta: 32px;
+  --radius-pill: 9999px;
+  --z-header: 40;
+  --z-content: 10;
+  --transition-fast: 0.2s ease;
+  --transition-accordion: 0.3s ease;
+  --transition-chevron: 0.25s ease;
+  --scale-active: 0.98;
+  --blur-header: 40px;
+  --blur-pill: 16px;
+  font-family: var(--font-sans);
+  background: var(--color-bg);
+  color: var(--color-text);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
 }
 
 * { box-sizing: border-box; }
-html, body { height: 100%; overflow: hidden; }
-body { margin: 0; min-width: 320px; background: #000; }
+html, body, #__nuxt { height: 100%; min-height: 100%; }
+html, body { overflow: hidden; }
+body { margin: 0; min-width: 320px; background: var(--color-bg); color: var(--color-text); font-family: var(--font-sans); font-size: var(--font-size-body); line-height: var(--line-height-body); }
 button, input, select, textarea { font: inherit; }
-button { cursor: pointer; }
-button, input, select, textarea { border: 1px solid #444; border-radius: 4px; background: #090909; color: #fff; padding: .55rem .7rem; }
-button:hover { border-color: #aaa; }
+button { min-height: 36px; padding: 7px 14px; border: 1px solid var(--color-border); border-radius: var(--radius-pill); background: var(--color-surface); color: var(--color-text); cursor: pointer; transition: background var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast), transform var(--transition-fast); }
+button:hover { border-color: var(--color-border-hover); background: var(--color-hover-surface); }
+button:active { transform: scale(var(--scale-active)); }
 button:disabled { opacity: .5; cursor: not-allowed; }
-input:focus, select:focus, textarea:focus, button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
-a { color: #fff; }
+input:not([type="checkbox"]):not([type="radio"]), select, textarea { min-height: 40px; padding: 8px 12px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-text); }
+textarea { resize: vertical; }
+input::placeholder, textarea::placeholder { color: var(--color-text-muted); opacity: 1; }
+input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-visible, a:focus-visible, summary:focus-visible, label:has(input[type="file"]):focus-within { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+fieldset { min-width: 0; }
+option { background: var(--color-surface); color: var(--color-text); }
+a { color: var(--color-text); }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }

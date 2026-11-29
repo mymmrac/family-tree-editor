@@ -54,7 +54,7 @@ function updateFilter(type: string, event: Event): void {
     </div>
     <p v-if="showLargeGraphHint" class="graph-hint">{{ largeGraphHint }}</p>
     <VueFlow :key="focused ? selectedPersonId : 'all'" :nodes="graph.nodes" :edges="graph.edges" fit-view-on-init @node-click="selectNode">
-      <Background pattern-color="#252525" :gap="24" />
+      <Background pattern-color="var(--color-border-strong)" :gap="24" />
       <MiniMap pannable zoomable />
       <Controls />
     </VueFlow>
@@ -62,14 +62,27 @@ function updateFilter(type: string, event: Event): void {
 </template>
 
 <style scoped>
-.graph-frame { position: relative; flex: 1; min-height: 480px; }
-:deep(.vue-flow) { background: #050505; }
-:deep(.vue-flow__node) { background: #090909; border: 1px solid #777; color: #fff; padding: .8rem 1rem; border-radius: 2px; min-width: 120px; text-align: center; }
-:deep(.vue-flow__edge-text) { fill: #ddd; font-size: 10px; }
-:deep(.vue-flow__edge-textbg) { fill: #000; }
-.relationship-filters { position: absolute; z-index: 4; left: 10px; top: 10px; max-width: 190px; max-height: 55%; overflow: auto; padding: .55rem; border: 1px solid #333; background: #050505ef; display: flex; flex-direction: column; gap: .35rem; font-size: .72rem; }
-.relationship-filters span { font-weight: 700; }
-.relationship-filters label { display: flex; gap: .4rem; align-items: center; }
-.relationship-filters input { padding: 0; }
-.graph-hint { position: absolute; z-index: 3; left: 50%; top: 1rem; transform: translateX(-50%); max-width: 300px; margin: 0; padding: .5rem .7rem; border: 1px solid #333; background: #050505; color: #bbb; font-size: .74rem; text-align: center; pointer-events: none; }
+.graph-frame { position: relative; min-height: 480px; flex: 1; background: var(--color-bg); --vf-node-bg: var(--color-surface); --vf-node-text: var(--color-text); --vf-node-color: var(--color-border-strong); --vf-connection-path: var(--color-border-strong); --vf-handle: var(--color-accent); --vf-box-shadow: var(--color-accent-glow-12); }
+:deep(.vue-flow) { background: var(--color-bg); }
+:deep(.vue-flow__node) { min-width: 140px; padding: .7rem 1rem; border: 1px solid var(--color-border-strong); border-radius: var(--radius-lg); background: var(--color-surface); color: var(--color-text); text-align: center; box-shadow: var(--color-inset-highlight) 1px 1px 0 0 inset; transition: border-color var(--transition-fast), background var(--transition-fast); }
+:deep(.vue-flow__node.selected) { border-color: var(--color-accent); background: var(--color-surface-elevated); }
+:deep(.vue-flow__node.selectable:hover) { box-shadow: var(--color-inset-highlight) 1px 1px 0 0 inset; }
+:deep(.vue-flow__handle) { border-color: var(--color-surface); }
+:deep(.vue-flow__edge-path) { stroke: var(--color-border-strong); }
+:deep(.vue-flow__edge.updating .vue-flow__edge-path) { stroke: var(--color-accent); }
+:deep(.vue-flow__nodesselection-rect), :deep(.vue-flow__selection) { border: 1px dotted var(--color-accent-glow-55); background: var(--color-accent-glow-06); }
+:deep(.vue-flow__edge-text) { fill: var(--color-text-muted); font-family: var(--font-sans); font-size: 12px; }
+:deep(.vue-flow__edge-textbg) { fill: var(--color-bg); }
+:deep(.vue-flow__controls) { overflow: hidden; border: 1px solid var(--color-border); border-radius: var(--radius-md); box-shadow: none; }
+:deep(.vue-flow__controls-button) { width: 30px; min-width: 0; height: 30px; min-height: 0; padding: 0; border: 0; border-bottom: 1px solid var(--color-border); border-radius: 0; background: var(--color-surface); fill: var(--color-text); }
+:deep(.vue-flow__controls-button:hover) { background: var(--color-hover-surface); }
+:deep(.vue-flow__minimap) { border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); }
+:deep(.vue-flow__minimap-mask) { fill: var(--color-bg); fill-opacity: .65; }
+:deep(.vue-flow__minimap-node) { fill: var(--color-accent-surface); stroke: var(--color-border-strong); }
+.relationship-filters { position: absolute; z-index: 4; top: 12px; left: 12px; display: flex; max-width: 200px; max-height: 55%; flex-direction: column; gap: .4rem; padding: .75rem; overflow: auto; border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface); font-size: var(--font-size-caption); scrollbar-width: thin; }
+.relationship-filters span { color: var(--color-text-heading-soft); font-size: var(--font-size-ui); font-weight: var(--font-weight-medium); }
+.relationship-filters label { display: flex; align-items: center; gap: .5rem; color: var(--color-text-muted); }
+.relationship-filters input { width: 16px; min-width: 16px; height: 16px; min-height: 16px; margin: 0; padding: 0; accent-color: var(--color-accent); }
+.graph-hint { position: absolute; z-index: 3; top: 1rem; left: 50%; max-width: min(360px, calc(100% - 230px)); margin: 0; padding: .55rem .85rem; transform: translateX(-50%); border: 1px solid var(--color-border); border-radius: var(--radius-pill); background: var(--color-surface); color: var(--color-text-muted); font-size: var(--font-size-caption); text-align: center; pointer-events: none; }
+@media (max-width: 700px) { .graph-frame { min-height: 420px; }.relationship-filters { top: 8px; left: 8px; max-width: 160px; max-height: 45%; }.graph-hint { top: 8px; right: 8px; left: auto; max-width: calc(100% - 180px); transform: none; }:deep(.vue-flow__minimap) { display: none; } }
 </style>

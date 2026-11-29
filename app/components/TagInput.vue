@@ -43,9 +43,10 @@ function removeTag(tagToRemove: string): void {
 </template>
 
 <style scoped>
-.tag-input { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; min-height: 2.5rem; padding: .3rem; border: 1px solid #444; border-radius: 4px; background: #090909; }
-.tag { display: inline-flex; align-items: center; gap: .2rem; padding: .2rem .35rem; border: 1px solid #555; color: #eee; font-size: .75rem; }
-.tag button { border: 0; padding: 0 .1rem; background: transparent; color: #fff; }
-.tag-input input { flex: 1; min-width: 10rem; border: 0; outline: 0; padding: .3rem; }
+.tag-input { display: flex; min-height: 42px; flex-wrap: wrap; align-items: center; gap: .35rem; padding: .35rem; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); }
+.tag { display: inline-flex; min-height: 28px; align-items: center; gap: .3rem; padding: .15rem .5rem; border: 1px solid var(--color-border-glass); border-radius: var(--radius-pill); background: var(--color-glass-fill); color: var(--color-text); font-size: var(--font-size-caption); }
+.tag button { min-width: 20px; min-height: 20px; padding: 0; border: 0; background: transparent; color: var(--color-text-muted); line-height: 1; }
+.tag button:hover { background: transparent; color: var(--color-text-bright); }
+.tag-input input { min-width: 10rem; min-height: 30px; flex: 1; padding: .25rem .4rem; border: 0; border-radius: var(--radius-sm); background: transparent; }
 .tag-input input:focus { outline: 0; }
 </style>

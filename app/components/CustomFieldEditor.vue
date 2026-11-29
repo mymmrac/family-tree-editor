@@ -28,9 +28,10 @@ function setBoolean(key: string, event: Event): void {
 </template>
 
 <style scoped>
-.custom-fields { display: flex; flex-direction: column; gap: .75rem; border: 1px solid #333; padding: .75rem; }
-.custom-fields legend { color: #bbb; font-size: .76rem; }
-.custom-fields label { display: flex; flex-direction: column; gap: .35rem; font-size: .78rem; color: #ddd; }
-.required-marker { color: #ff6666; font-weight: 700; }
-.custom-fields input:not([type=checkbox]), .custom-fields select, .custom-fields textarea { width: 100%; }
+.custom-fields { display: flex; flex-direction: column; gap: .75rem; padding: .85rem; border: 1px solid var(--color-border); border-radius: var(--radius-md); }
+.custom-fields legend { padding-inline: .35rem; color: var(--color-text-muted); font-size: var(--font-size-ui); }
+.custom-fields label { display: flex; flex-direction: column; gap: .35rem; color: var(--color-text); font-size: var(--font-size-ui); }
+.required-marker { color: var(--color-accent); font-weight: var(--font-weight-semibold); }
+.custom-fields input:not([type="checkbox"]), .custom-fields select, .custom-fields textarea { width: 100%; }
+.custom-fields input[type="checkbox"] { width: 16px; min-width: 16px; height: 16px; min-height: 16px; accent-color: var(--color-accent); }
 </style>
