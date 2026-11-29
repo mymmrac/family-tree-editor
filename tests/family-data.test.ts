@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest'
+import { reactive } from 'vue'
 import { familyTreeDatabase } from '../app/persistence/family-database'
 import {
   deletePerson,
+  getVisualizerPreference,
   listEvents,
   listMedia,
   listPeople,
@@ -11,7 +13,8 @@ import {
   saveFamilyTree,
   saveMedia,
   savePerson,
-  saveRelationship
+  saveRelationship,
+  saveVisualizerPreference
 } from '../app/persistence/family-repository'
 
 const treeId = '00000000-0000-4000-8000-000000000001'
@@ -53,6 +56,21 @@ beforeEach(async () => {
 })
 
 describe('family record integrity', () => {
+  it('stores reactive visualizer preference data without IndexedDB clone errors', async () => {
+    await seedFamily()
+    const hiddenTypes = reactive(['sibling'])
+
+    await saveVisualizerPreference(treeId, 'workspace', {
+      visualizer: 'network',
+      hiddenRelationshipTypes: hiddenTypes
+    })
+
+    expect((await getVisualizerPreference(treeId, 'workspace'))?.data).toEqual({
+      visualizer: 'network',
+      hiddenRelationshipTypes: ['sibling']
+    })
+  })
+
   it('stores symmetric relationships as one normalized pair and rejects endpoints outside the tree', async () => {
     await seedFamily()
     const saved = await saveRelationship({

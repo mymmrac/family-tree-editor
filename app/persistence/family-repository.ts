@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { toRaw } from 'vue'
 import {
   customFieldDefinitionSchema,
   familyEventSchema,
@@ -283,8 +284,18 @@ export async function listCustomFields(treeId: string): Promise<CustomFieldDefin
   return familyTreeDatabase.customFields.where('treeId').equals(treeId).toArray()
 }
 
+function toPlainPreferenceData(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(toPlainPreferenceData)
+  if (value && typeof value === 'object') {
+    const raw = toRaw(value)
+    if (raw instanceof Date) return new Date(raw)
+    return Object.fromEntries(Object.entries(raw).map(([key, item]) => [key, toPlainPreferenceData(item)]))
+  }
+  return value
+}
+
 export async function saveVisualizerPreference(treeId: string, visualizer: string, data: Record<string, unknown>): Promise<VisualizerPreference> {
-  const preference = visualizerPreferenceSchema.parse({ id: `${treeId}:${visualizer}`, treeId, visualizer, data })
+  const preference = visualizerPreferenceSchema.parse({ id: `${treeId}:${visualizer}`, treeId, visualizer, data: toPlainPreferenceData(data) })
   await familyTreeDatabase.transaction('rw', familyTreeDatabase.trees, familyTreeDatabase.visualizerPreferences, async () => {
     if (!await familyTreeDatabase.trees.get(treeId)) throw new Error('Family tree does not exist')
     await familyTreeDatabase.visualizerPreferences.put(preference)

@@ -2,6 +2,8 @@
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import type { CustomFieldDefinition, FamilyEvent, FamilyTree, GenealogicalDate, Media, Person, Relationship, Source } from '../domain/family'
 import { relationshipTypes } from '../domain/family'
+import TagInput from './TagInput.vue'
+import { dateFromDraft, dateToDraft, formatGenealogicalDate } from '../presentation/genealogical-dates'
 import {
   deleteCustomField,
   deleteEvent,
@@ -59,7 +61,7 @@ const personDraft = reactive({
   title: '', suffix: '', gender: '', pronouns: '',
   birthDate: '', birthPlace: '', deathDate: '', deathPlace: '', livingStatus: 'unknown',
   occupation: '', education: '', nationality: '', religion: '', deathCause: '',
-  biography: '', notes: '', tags: '', sourceIds: [] as string[]
+  biography: '', notes: '', tags: [] as string[], sourceIds: [] as string[]
 })
 const customValues = reactive<Record<string, string | number | boolean | string[]>>({})
 const relationshipDraft = reactive({ id: '', sourcePersonId: '', targetPersonId: '', relationshipType: 'biological_parent', customType: '', startDate: '', endDate: '', notes: '', sourceIds: [] as string[] })
@@ -115,6 +117,7 @@ const relationshipFields = computed(() => customFields.value.filter(field => fie
 const eventFields = computed(() => customFields.value.filter(field => field.target === 'event'))
 const mediaFields = computed(() => customFields.value.filter(field => field.target === 'media'))
 const eventTypeLabels = ['birth', 'death', 'marriage', 'adoption', 'baptism', 'education', 'residence', 'migration', 'military_service', 'other', 'custom']
+const genderOptions = ['female', 'male', 'non_binary', 'other', 'unknown']
 
 function displayName(person: Person): string {
   return [person.preferredName || person.givenName, person.middleName, person.familyName].filter(Boolean).join(' ') || t('common.unnamedPerson')
@@ -130,11 +133,12 @@ function eventTypeLabel(type: string): string {
   return eventTypeLabels.includes(type) ? t(`events.${type}`) : type.replaceAll('_', ' ')
 }
 
+function removeTagLabel(tag: string): string {
+  return t('people.removeTag', { tag })
+}
+
 function displayDate(date?: GenealogicalDate): string {
-  if (!date) return ''
-  if (typeof date !== 'string') return date.display
-  const parsed = new Date(`${date}T00:00:00`)
-  return Number.isNaN(parsed.getTime()) ? date : new Intl.DateTimeFormat(locale.value, { dateStyle: 'medium' }).format(parsed)
+  return formatGenealogicalDate(date)
 }
 
 function eventSortDate(event: FamilyEvent): string {
@@ -146,24 +150,6 @@ function humanSize(bytes: number): string {
   const size = bytes < 1024 * 1024 ? bytes / 1024 : bytes / (1024 * 1024)
   const unit = bytes < 1024 * 1024 ? 'KB' : 'MB'
   return `${new Intl.NumberFormat(locale.value, { maximumFractionDigits: 1 }).format(size)} ${unit}`
-}
-
-function dateToDraft(date?: GenealogicalDate): string {
-  if (!date) return ''
-  return typeof date === 'string' ? date : date.display
-}
-
-function dateFromDraft(expression: string): GenealogicalDate | undefined {
-  const value = expression.trim()
-  if (!value) return undefined
-  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value
-  const year = value.match(/^(~)?(\d{4})$/)
-  if (year) return { display: value, precision: 'year', year: Number(year[2]), approximate: Boolean(year[1]) }
-  const month = value.match(/^(\d{4})-(\d{2})$/)
-  if (month) return { display: value, precision: 'month', year: Number(month[1]), month: Number(month[2]), approximate: false }
-  const range = value.match(/^(\d{4})\s*[-–]\s*(\d{4})$/)
-  if (range) return { display: value, precision: 'range', earliest: `${range[1]}-01-01`, latest: `${range[2]}-12-31`, approximate: false }
-  return { display: value, precision: 'unknown', approximate: false }
 }
 
 function clearValues(values: Record<string, string | number | boolean | string[]>): void {
@@ -300,7 +286,7 @@ async function savePersonDraft(): Promise<void> {
       nationality: personDraft.nationality || undefined, religion: personDraft.religion || undefined,
       deathCause: personDraft.deathCause || undefined,
       biography: personDraft.biography || undefined, notes: personDraft.notes || undefined,
-      tags: personDraft.tags.split(',').map(tag => tag.trim()).filter(Boolean), customFields: { ...customValues }, sourceIds: personDraft.sourceIds,
+      tags: [...personDraft.tags], customFields: { ...customValues }, sourceIds: [...personDraft.sourceIds],
       createdAt: existing?.createdAt || now, updatedAt: now
     })
     panel.value = null
@@ -317,7 +303,7 @@ function openPerson(person?: Person): void {
     deathDate: dateToDraft(person?.deathDate), deathPlace: person?.deathPlace || '',
     livingStatus: person?.livingStatus || 'unknown', occupation: person?.occupation || '', education: person?.education || '',
     nationality: person?.nationality || '', religion: person?.religion || '', deathCause: person?.deathCause || '',
-    biography: person?.biography || '', notes: person?.notes || '', tags: person?.tags.join(', ') || '', sourceIds: person?.sourceIds || []
+    biography: person?.biography || '', notes: person?.notes || '', tags: [...(person?.tags || [])], sourceIds: [...(person?.sourceIds || [])]
   })
   clearValues(customValues)
   Object.assign(customValues, person?.customFields || {})
@@ -828,26 +814,31 @@ onBeforeUnmount(() => Object.values(mediaUrls.value).forEach(url => URL.revokeOb
 
         <form v-if="panel === 'person'" class="editor-form" @submit.prevent="savePersonDraft">
           <fieldset><legend>{{ t('people.title') }}</legend><div class="form-grid">
-            <label>{{ t('people.givenName') }}<input v-model="personDraft.givenName" autocomplete="given-name"></label>
+            <label>{{ t('people.givenName') }}<input v-model="personDraft.givenName" autocomplete="given-name" required></label>
             <label>{{ t('people.middleName') }}<input v-model="personDraft.middleName"></label>
             <label>{{ t('people.familyName') }}<input v-model="personDraft.familyName" autocomplete="family-name"></label>
+            <label>{{ t('people.gender') }}<select v-model="personDraft.gender"><option value="">{{ t('people.notSpecified') }}</option><option v-if="personDraft.gender && !genderOptions.includes(personDraft.gender)" :value="personDraft.gender">{{ personDraft.gender }}</option><option v-for="gender in genderOptions" :key="gender" :value="gender">{{ t(`people.gender_${gender}`) }}</option></select></label>
+            <label>{{ t('people.status') }}<select v-model="personDraft.livingStatus"><option value="living">{{ t('people.living') }}</option><option value="deceased">{{ t('people.deceased') }}</option><option value="unknown">{{ t('people.unknown') }}</option></select></label>
+          </div></fieldset>
+          <details><summary>{{ t('people.additionalNames') }}</summary><div class="form-grid">
             <label>{{ t('people.birthName') }}<input v-model="personDraft.birthName"></label>
             <label>{{ t('people.preferredName') }}<input v-model="personDraft.preferredName"></label>
             <label>{{ t('people.aliases') }}<input v-model="personDraft.aliases"></label>
             <label>{{ t('people.titleField') }}<input v-model="personDraft.title"></label>
             <label>{{ t('people.suffix') }}<input v-model="personDraft.suffix"></label>
-            <label>{{ t('people.gender') }}<input v-model="personDraft.gender"></label>
             <label>{{ t('people.pronouns') }}<input v-model="personDraft.pronouns"></label>
-            <label>{{ t('people.status') }}<select v-model="personDraft.livingStatus"><option value="living">{{ t('people.living') }}</option><option value="deceased">{{ t('people.deceased') }}</option><option value="unknown">{{ t('people.unknown') }}</option></select></label>
-          </div></fieldset>
-          <fieldset><legend>{{ t('people.birthDate') }} / {{ t('people.deathDate') }}</legend><div class="form-grid">
+          </div></details>
+          <fieldset><legend>{{ t('people.datesAndPlaces') }}</legend><div class="form-grid">
             <label>{{ t('people.birthDate') }}<input v-model="personDraft.birthDate" type="text" :placeholder="t('common.dateHint')"></label><label>{{ t('people.birthPlace') }}<input v-model="personDraft.birthPlace"></label>
             <label>{{ t('people.deathDate') }}<input v-model="personDraft.deathDate" type="text" :placeholder="t('common.dateHint')"></label><label>{{ t('people.deathPlace') }}<input v-model="personDraft.deathPlace"></label>
+            <label>{{ t('people.deathCause') }}<input v-model="personDraft.deathCause"></label>
+          </div></fieldset>
+          <fieldset><legend>{{ t('people.background') }}</legend><div class="form-grid">
             <label>{{ t('people.occupation') }}<input v-model="personDraft.occupation"></label><label>{{ t('people.nationality') }}<input v-model="personDraft.nationality"></label>
             <label>{{ t('people.education') }}<input v-model="personDraft.education"></label><label>{{ t('people.religion') }}<input v-model="personDraft.religion"></label>
-            <label>{{ t('people.deathCause') }}<input v-model="personDraft.deathCause"></label>
-          </div><label>{{ t('relationships.citations') }}<select v-model="personDraft.sourceIds" multiple size="3"><option v-for="source in sources" :key="source.id" :value="source.id">{{ source.title }}</option></select></label></fieldset>
-          <details><summary>{{ t('people.biography') }}, {{ t('people.notes') }}, {{ t('people.tags') }}</summary><label>{{ t('people.biography') }}<textarea v-model="personDraft.biography" rows="3" /></label><label>{{ t('people.notes') }}<textarea v-model="personDraft.notes" rows="3" /></label><label>{{ t('people.tags') }}<input v-model="personDraft.tags"></label></details>
+          </div></fieldset>
+          <fieldset><legend>{{ t('people.sourcesAndCitations') }}</legend><label>{{ t('relationships.citations') }}<select v-model="personDraft.sourceIds" multiple size="3"><option v-for="source in sources" :key="source.id" :value="source.id">{{ source.title }}</option></select></label></fieldset>
+          <details><summary>{{ t('people.biography') }}, {{ t('people.notes') }}, {{ t('people.tags') }}</summary><label>{{ t('people.biography') }}<textarea v-model="personDraft.biography" rows="3" /></label><label>{{ t('people.notes') }}<textarea v-model="personDraft.notes" rows="3" /></label><div class="tag-field"><span>{{ t('people.tags') }}</span><TagInput v-model="personDraft.tags" :placeholder="t('people.tagPlaceholder')" :remove-label="removeTagLabel" /></div></details>
           <CustomFieldEditor v-model:values="customValues" :fields="personFields" :title="t('people.customFields')" />
           <div class="modal-actions"><button type="button" @click="panel = null">{{ t('actions.cancel') }}</button><button class="primary" type="submit">{{ t('actions.save') }}</button></div>
         </form>
@@ -901,20 +892,20 @@ onBeforeUnmount(() => Object.values(mediaUrls.value).forEach(url => URL.revokeOb
 </template>
 
 <style scoped>
-.workspace { min-height: 100vh; display: flex; flex-direction: column; }
+.workspace { height: 100vh; height: 100dvh; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
 .topbar, .toolbar, .statusbar { min-height: 56px; padding: 0 1rem; border-bottom: 1px solid #252525; display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
 .brand, .top-actions, .action-group, .tree-controls, .rail-heading, .section-heading, .detail-heading, .compact-actions, .modal-heading, .modal-actions { display: flex; align-items: center; gap: .55rem; }
 .brand { gap: .75rem; }.brand-mark { width: 28px; height: 28px; border: 1px solid #666; display: grid; place-items: center; }.top-actions button,.file-action { font-size: .82rem; }.file-action { border: 1px solid #444; border-radius: 4px; padding: .55rem .7rem; cursor: pointer; }
 .toolbar { min-height: 60px; flex-wrap: wrap; }.tree-controls select { max-width: 220px; }.action-group { flex-wrap: wrap; }.action-group button { font-size: .78rem; }
-.workspace-grid { display: grid; grid-template-columns: 220px minmax(300px, 1fr) 330px; flex: 1; min-height: 600px; }
-.people-rail, .details-panel { padding: .85rem; overflow: auto; max-height: calc(100vh - 116px); }.people-rail { border-right: 1px solid #252525; }.details-panel { border-left: 1px solid #252525; }.search-box { display: block; }.search-box input { width: 100%; }.rail-heading { justify-content: space-between; margin: .85rem 0 .45rem; }.rail-heading h2,.section-heading h2 { font-size: .82rem; text-transform: uppercase; letter-spacing: .08em; color: #ddd; }.rail-heading span { color: #aaa; font-size: .8rem; }
+.workspace-grid { display: grid; grid-template-columns: 220px minmax(300px, 1fr) 330px; flex: 1; min-height: 0; overflow: hidden; }
+.people-rail, .details-panel { min-height: 0; padding: .85rem; overflow: auto; }.people-rail { border-right: 1px solid #252525; }.details-panel { border-left: 1px solid #252525; }.search-box { display: block; }.search-box input { width: 100%; }.rail-heading { justify-content: space-between; margin: .85rem 0 .45rem; }.rail-heading h2,.section-heading h2 { font-size: .82rem; text-transform: uppercase; letter-spacing: .08em; color: #ddd; }.rail-heading span { color: #aaa; font-size: .8rem; }
 .person-row { width: 100%; display: flex; align-items: center; gap: .65rem; border: 0; border-top: 1px solid #202020; border-radius: 0; padding: .65rem .25rem; text-align: left; background: transparent; }.person-row:hover,.person-row.selected { background: #101010; }.avatar { width: 30px; height: 30px; flex: none; display: grid; place-items: center; border: 1px solid #666; border-radius: 50%; }.person-row-copy,.record-copy,.media-copy { min-width: 0; display: flex; flex-direction: column; gap: .18rem; }.person-row-copy strong,.record-row strong,.media-copy strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .82rem; }.person-row-copy small,.record-row small,.media-copy small { color: #aaa; font-size: .72rem; }
 .load-more { width: 100%; margin-top: .5rem; text-align: center; font-size: .75rem; }
 .visualization { min-width: 0; display: flex; flex-direction: column; }.visualization-header { display: flex; justify-content: space-between; align-items: center; padding: .55rem .75rem; border-bottom: 1px solid #252525; }.view-tabs { display: flex; gap: .3rem; }.view-tabs button { border-color: transparent; }.view-tabs button.active { border-color: #777; background: #151515; }
 .timeline-view { padding: 1rem 1.5rem; overflow: auto; }.timeline-event { display: grid; grid-template-columns: 110px 18px minmax(0,1fr); gap: .65rem; min-height: 85px; }.timeline-event time { color: #bbb; font-size: .8rem; padding-top: .2rem; }.timeline-dot { width: 10px; height: 10px; margin-top: .3rem; border: 1px solid #eee; border-radius: 50%; position: relative; }.timeline-dot::after { content: ''; position: absolute; height: 85px; border-left: 1px solid #444; left: 4px; top: 9px; }.timeline-event h3 { margin: 0; font-size: .95rem; }.timeline-event p { margin: .35rem 0; color: #bbb; font-size: .8rem; }.text-button { padding: 0 .4rem 0 0; margin-right: .4rem; border: 0; background: transparent; color: #ddd; font-size: .75rem; }
 .detail-heading { align-items: flex-start; justify-content: space-between; }.detail-heading h1 { font-size: 1.15rem; margin: .2rem 0 .5rem; }.compact-actions button,.section-heading button,.record-row > button:not(.record-copy),.modal-heading button { padding: .25rem .5rem; }.eyebrow { margin: .2rem 0; color: #aaa; text-transform: uppercase; letter-spacing: .1em; font-size: .66rem; }.detail-line,.bio,.notes-block { color: #ddd; font-size: .84rem; line-height: 1.5; }.bio { white-space: pre-wrap; }.detail-section { border-top: 1px solid #292929; margin-top: .85rem; padding-top: .5rem; }.section-heading { justify-content: space-between; }.section-heading h2 { margin: .45rem 0; }.record-row { display: flex; align-items: center; gap: .3rem; padding: .35rem 0; border-top: 1px solid #1e1e1e; }.record-copy { flex: 1; overflow: hidden; border: 0; text-align: left; background: transparent; padding: .25rem; }.media-item { border-top: 1px solid #1e1e1e; }.media-row { display: flex; align-items: center; gap: .4rem; padding: .4rem 0; }.media-row img,.media-placeholder { width: 44px; height: 44px; object-fit: cover; background: #111; border: 1px solid #444; }.media-placeholder { display: grid; place-items: center; }.media-copy { flex: 1; overflow: hidden; }.media-custom-fields { margin: 0 .5rem .5rem; }.media-custom-fields summary { cursor: pointer; color: #aaa; font-size: .75rem; }.primary-label { color: #ccc; font-size: .68rem; }.icon-upload { border: 1px solid #444; padding: .1rem .45rem; cursor: pointer; }.notes-block { border-top: 1px solid #292929; padding-top: .7rem; white-space: pre-wrap; }.empty-inspector { padding-top: 1rem; }.empty-inspector h2 { margin: .5rem 0; }.muted { color: #aaa; font-size: .82rem; line-height: 1.5; }.statusbar { min-height: 38px; border-top: 1px solid #252525; border-bottom: 0; justify-content: flex-start; color: #aaa; font-size: .7rem; }.backup-reminder { margin-left: auto; }
-.empty-state { width: min(480px, calc(100% - 2rem)); margin: auto; padding: 2rem; }.setup-state { border: 1px solid #333; }.setup-state h1 { font-size: 1.5rem; }.tree-create,.editor-form { display: flex; flex-direction: column; gap: .85rem; }.tree-create label,.editor-form label { display: flex; flex-direction: column; gap: .35rem; font-size: .78rem; color: #ddd; }.tree-create input,.tree-create textarea,.editor-form input:not([type=checkbox]),.editor-form select,.editor-form textarea { width: 100%; }.primary { background: #fff; color: #000; border-color: #fff; }.notice { margin: .6rem 1rem; padding: .6rem .8rem; border: 1px solid #666; display: flex; justify-content: space-between; align-items: center; font-size: .82rem; }.notice.error { border-color: #b66; color: #fbb; }
+.empty-state { width: min(480px, calc(100% - 2rem)); margin: auto; padding: 2rem; }.setup-state { border: 1px solid #333; }.setup-state h1 { font-size: 1.5rem; }.tree-create,.editor-form { display: flex; flex-direction: column; gap: .85rem; }.tree-create label,.editor-form label { display: flex; flex-direction: column; gap: .35rem; font-size: .78rem; color: #ddd; }.tree-create label:has(:required),.editor-form label:has(:required) { position: relative; padding-left: .65rem; }.tree-create label:has(:required)::before,.editor-form label:has(:required)::before { position: absolute; left: 0; color: #ff6666; font-weight: 700; content: '*'; }.tree-create input,.tree-create textarea,.editor-form input:not([type=checkbox]),.editor-form select,.editor-form textarea { width: 100%; }.tag-field { display: flex; flex-direction: column; gap: .35rem; font-size: .78rem; color: #ddd; }.primary { background: #fff; color: #000; border-color: #fff; }.notice { margin: .6rem 1rem; padding: .6rem .8rem; border: 1px solid #666; display: flex; justify-content: space-between; align-items: center; font-size: .82rem; }.notice.error { border-color: #b66; color: #fbb; }
 .modal-backdrop { position: fixed; z-index: 10; inset: 0; background: #000c; display: grid; place-items: center; padding: 1rem; }.editor-modal,.confirm-modal { width: min(620px, 100%); max-height: min(90vh, 900px); overflow: auto; padding: 1rem; border: 1px solid #666; background: #050505; box-shadow: 0 12px 50px #000; }.modal-heading { justify-content: space-between; border-bottom: 1px solid #333; margin-bottom: .85rem; }.modal-heading h2 { font-size: 1rem; }.modal-actions { justify-content: flex-end; margin-top: .5rem; }.editor-form fieldset { border: 1px solid #333; padding: .75rem; }.editor-form legend { font-size: .76rem; color: #bbb; }.form-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: .7rem; }.editor-form details { border-top: 1px solid #333; padding: .7rem 0; }.editor-form summary { cursor: pointer; margin-bottom: .6rem; font-size: .8rem; }.editor-form details label { margin-bottom: .65rem; }.existing-fields { border-top: 1px solid #333; margin-top: 1rem; padding-top: .5rem; }.existing-fields h3 { font-size: .85rem; }
 @media (max-width: 1080px) { .workspace-grid { grid-template-columns: 190px minmax(240px,1fr); }.details-panel { grid-column: 1 / -1; max-height: none; border-left: 0; border-top: 1px solid #252525; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 0 1rem; }.detail-heading { grid-column: 1 / -1; }.detail-section { align-self: start; }.statusbar { flex-wrap: wrap; padding-top: .5rem; padding-bottom: .5rem; } }
-@media (max-width: 680px) { .topbar { flex-wrap: wrap; padding: .65rem; }.top-actions { width: 100%; justify-content: flex-end; }.workspace-grid { display: flex; flex-direction: column; min-height: auto; }.people-rail { max-height: 240px; border-right: 0; border-bottom: 1px solid #252525; }.graph-frame { min-height: 420px; }.details-panel { display: block; }.action-group { width: 100%; }.toolbar { align-items: flex-start; padding-top: .65rem; padding-bottom: .65rem; }.form-grid { grid-template-columns: 1fr; }.timeline-event { grid-template-columns: 80px 14px minmax(0,1fr); }.backup-reminder { margin-left: 0; width: 100%; } }
+@media (max-width: 680px) { .workspace { height: auto; min-height: 100vh; min-height: 100dvh; overflow: visible; }.topbar { flex-wrap: wrap; padding: .65rem; }.top-actions { width: 100%; justify-content: flex-end; }.workspace-grid { display: flex; flex-direction: column; min-height: auto; overflow: visible; }.people-rail { max-height: 240px; border-right: 0; border-bottom: 1px solid #252525; }.graph-frame { min-height: 420px; }.details-panel { display: block; }.action-group { width: 100%; }.toolbar { align-items: flex-start; padding-top: .65rem; padding-bottom: .65rem; }.form-grid { grid-template-columns: 1fr; }.timeline-event { grid-template-columns: 80px 14px minmax(0,1fr); }.backup-reminder { margin-left: 0; width: 100%; } }
 </style>
