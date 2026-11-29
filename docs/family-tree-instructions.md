@@ -100,8 +100,11 @@ half-siblings, and step-siblings. - Spouses, former spouses, and
 partners. - Other user-defined relationship types.
 
 Do not assume that every person has exactly two parents, one partner, or
-one family branch. Do not infer biological relationships from marriage
-or partnership relationships.
+one family branch. Marriage or partnership alone must not imply
+biological parenthood. When a spouse is already recorded as a biological
+parent, the application may infer the same biological-parent relationship
+for the other spouse; this inference is editable and must not apply to
+partners or former spouses.
 
 Relationship types should be extensible. The UI should present
 understandable labels and descriptions, while the stored representation
@@ -182,7 +185,8 @@ where relevant. - Notes. - Sources. - Custom fields.
 
 The model and UI must distinguish a biological relationship from a
 legal, adoptive, social, or partnership relationship. Do not infer one
-from another.
+from another except for the explicit spouse-and-known-biological-parent
+inference described above.
 
 ### 3.4 Events
 

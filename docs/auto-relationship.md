@@ -169,12 +169,12 @@ The user must be able to:
 
 Do not automatically recreate a relationship that the user explicitly deleted.
 
-If necessary, track the origin of a relationship internally:
+Track the origin of a relationship internally:
 
 - `manual`
 - `automatic`
 
-This metadata should not change how relationships are displayed or edited.
+This metadata should not change how relationships are displayed or edited. Store a suppression record when an automatic relationship is explicitly deleted or changed, so the same inference does not recreate the user's decision. Preserve suppression records in backups.
 
 ## 9. Important Implementation Notes
 

@@ -6,6 +6,7 @@ import type {
   Media,
   Person,
   Relationship,
+  RelationshipInferenceSuppression,
   Source,
   VisualizerPreference
 } from '../domain/family'
@@ -37,6 +38,7 @@ export class FamilyTreeDatabase extends Dexie {
   trees!: Table<FamilyTree, string>
   people!: Table<Person, string>
   relationships!: Table<Relationship, string>
+  relationshipInferenceSuppressions!: Table<RelationshipInferenceSuppression, string>
   events!: Table<FamilyEvent, string>
   sources!: Table<Source, string>
   media!: Table<Media, string>
@@ -80,6 +82,19 @@ export class FamilyTreeDatabase extends Dexie {
         relationship.sourceIds ??= []
         relationship.customFields ??= {}
       })
+    })
+
+    this.version(3).stores({
+      trees: 'id, updatedAt',
+      people: 'id, treeId, [treeId+givenName], [treeId+familyName], updatedAt',
+      relationships: 'id, treeId, sourcePersonId, targetPersonId, relationshipType, [treeId+sourcePersonId], [treeId+targetPersonId]',
+      relationshipInferenceSuppressions: 'id, treeId',
+      events: 'id, treeId, type, *sourceIds, [treeId+type]',
+      sources: 'id, treeId, title',
+      media: 'id, treeId, kind, *personIds, *eventIds, *relationshipIds',
+      mediaFiles: 'id',
+      customFields: 'id, treeId, target, key, [treeId+target]',
+      visualizerPreferences: 'id, treeId, visualizer, [treeId+visualizer]'
     })
   }
 }

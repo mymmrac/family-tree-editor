@@ -7,6 +7,7 @@ import {
   mediaSchema,
   personSchema,
   relationshipSchema,
+  relationshipInferenceSuppressionSchema,
   sourceSchema
 } from '../domain/family'
 import { familyTreeDatabase } from './family-database'
@@ -32,13 +33,13 @@ const dataFiles = {
 
 type ArchiveData = {
   [K in keyof typeof dataFiles]: z.infer<(typeof dataFiles)[K]>
-}
+} & { relationshipInferenceSuppressions: z.infer<typeof relationshipInferenceSuppressionSchema>[] }
 
 const safeArchivePath = (path: string): boolean =>
   !path.startsWith('/') && !path.includes('\\') && path.split('/').every(part => part && part !== '.' && part !== '..')
 
 export async function exportBackup(): Promise<Blob> {
-  const [trees, people, relationships, events, sources, media, customFields, mediaFiles] = await Promise.all([
+  const [trees, people, relationships, events, sources, media, customFields, relationshipInferenceSuppressions, mediaFiles] = await Promise.all([
     familyTreeDatabase.trees.toArray(),
     familyTreeDatabase.people.toArray(),
     familyTreeDatabase.relationships.toArray(),
@@ -46,6 +47,7 @@ export async function exportBackup(): Promise<Blob> {
     familyTreeDatabase.sources.toArray(),
     familyTreeDatabase.media.toArray(),
     familyTreeDatabase.customFields.toArray(),
+    familyTreeDatabase.relationshipInferenceSuppressions.toArray(),
     familyTreeDatabase.mediaFiles.toArray()
   ])
   const filesById = new Map(mediaFiles.map(item => [item.id, item.blob]))
@@ -64,7 +66,7 @@ export async function exportBackup(): Promise<Blob> {
     trees: trees.map(({ id, name }) => ({ id, name })),
     media: inventory
   }))
-  const data = { trees, people, relationships, events, sources, media, customFields }
+  const data = { trees, people, relationships, events, sources, media, customFields, relationshipInferenceSuppressions }
   for (const [name, records] of Object.entries(data)) zip.file(`data/${name}.json`, JSON.stringify(records))
   for (const { id, path } of inventory) zip.file(path, filesById.get(id)!)
 
@@ -94,6 +96,7 @@ export async function restoreBackup(file: Blob): Promise<void> {
       familyTreeDatabase.media,
       familyTreeDatabase.mediaFiles,
       familyTreeDatabase.customFields,
+      familyTreeDatabase.relationshipInferenceSuppressions,
       familyTreeDatabase.visualizerPreferences
     ],
     async () => {
@@ -106,6 +109,7 @@ export async function restoreBackup(file: Blob): Promise<void> {
         familyTreeDatabase.media.clear(),
         familyTreeDatabase.mediaFiles.clear(),
         familyTreeDatabase.customFields.clear(),
+        familyTreeDatabase.relationshipInferenceSuppressions.clear(),
         familyTreeDatabase.visualizerPreferences.clear()
       ])
       await Promise.all([
@@ -116,6 +120,7 @@ export async function restoreBackup(file: Blob): Promise<void> {
         familyTreeDatabase.sources.bulkPut(data.sources),
         familyTreeDatabase.media.bulkPut(data.media),
         familyTreeDatabase.customFields.bulkPut(data.customFields),
+        familyTreeDatabase.relationshipInferenceSuppressions.bulkPut(data.relationshipInferenceSuppressions),
         familyTreeDatabase.mediaFiles.bulkPut(blobs)
       ])
     }
@@ -158,7 +163,14 @@ async function readAndValidateArchive(file: Blob): Promise<{ data: ArchiveData; 
 
   let data: ArchiveData
   try {
-    data = Object.fromEntries(Object.entries(dataFiles).map(([name, schema]) => [name, schema.parse(dataEntries[name])])) as ArchiveData
+    const suppressionEntry = zip.file('data/relationshipInferenceSuppressions.json')
+    const relationshipInferenceSuppressions = suppressionEntry
+      ? relationshipInferenceSuppressionSchema.array().parse(JSON.parse(await suppressionEntry.async('string')))
+      : []
+    data = {
+      ...Object.fromEntries(Object.entries(dataFiles).map(([name, schema]) => [name, schema.parse(dataEntries[name])])),
+      relationshipInferenceSuppressions
+    } as ArchiveData
   } catch (error) {
     throw new Error(`Backup records failed validation: ${error instanceof Error ? error.message : 'invalid data'}`)
   }
@@ -208,6 +220,7 @@ async function readAndValidateArchive(file: Blob): Promise<{ data: ArchiveData; 
   ensureUniqueIds(data.sources, 'source')
   ensureUniqueIds(data.media, 'media')
   ensureUniqueIds(data.customFields, 'custom field')
+  ensureUniqueIds(data.relationshipInferenceSuppressions, 'relationship inference suppression')
   if (new Set(data.customFields.map(field => `${field.treeId}:${field.target}:${field.key}`)).size !== data.customFields.length) throw new Error('Backup contains duplicate custom field keys')
   for (const person of data.people) {
     ensureTree(person.treeId)
@@ -222,6 +235,11 @@ async function readAndValidateArchive(file: Blob): Promise<{ data: ArchiveData; 
     if (['sibling', 'half_sibling', 'step_sibling', 'spouse', 'former_spouse', 'partner'].includes(relationship.relationshipType) && relationship.sourcePersonId > relationship.targetPersonId) throw new Error('Symmetric relationship IDs are not in canonical order')
     ensureSources(relationship.sourceIds, relationship.treeId)
     ensureCustomValues(relationship.treeId, 'relationship', relationship.customFields)
+  }
+  for (const suppression of data.relationshipInferenceSuppressions) {
+    ensureTree(suppression.treeId)
+    if ([suppression.sourcePersonId, suppression.targetPersonId].some(id => peopleById.get(id)?.treeId !== suppression.treeId)) throw new Error('Relationship inference suppression endpoints are missing or belong to another tree')
+    if (suppression.id !== `${suppression.treeId}:${suppression.relationshipType}:${suppression.sourcePersonId}:${suppression.targetPersonId}`) throw new Error('Relationship inference suppression ID is invalid')
   }
   for (const event of data.events) {
     ensureTree(event.treeId)
@@ -240,7 +258,7 @@ async function readAndValidateArchive(file: Blob): Promise<{ data: ArchiveData; 
   if (manifest.trees.length !== data.trees.length || manifest.trees.some(item => !data.trees.some(tree => tree.id === item.id && tree.name === item.name))) throw new Error('Manifest tree inventory does not match backup data')
   if (manifest.media.length !== data.media.length || manifest.media.some(item => !data.media.some(media => media.id === item.id && media.size === item.size))) throw new Error('Manifest media inventory does not match backup data')
   const allowedPaths = new Set([
-    'manifest.json', 'data/', 'media/',
+    'manifest.json', 'data/', 'media/', 'data/relationshipInferenceSuppressions.json',
     ...Object.keys(dataFiles).map(name => `data/${name}.json`),
     ...manifest.media.map(item => `media/${item.id}`)
   ])

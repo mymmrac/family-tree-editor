@@ -18,6 +18,7 @@ beforeEach(async () => {
     familyTreeDatabase.trees,
     familyTreeDatabase.people,
     familyTreeDatabase.relationships,
+    familyTreeDatabase.relationshipInferenceSuppressions,
     familyTreeDatabase.events,
     familyTreeDatabase.sources,
     familyTreeDatabase.media,
@@ -27,7 +28,7 @@ beforeEach(async () => {
   ], async () => {
     await Promise.all([
       familyTreeDatabase.trees.clear(), familyTreeDatabase.people.clear(),
-      familyTreeDatabase.relationships.clear(), familyTreeDatabase.events.clear(),
+      familyTreeDatabase.relationships.clear(), familyTreeDatabase.relationshipInferenceSuppressions.clear(), familyTreeDatabase.events.clear(),
       familyTreeDatabase.sources.clear(), familyTreeDatabase.media.clear(),
       familyTreeDatabase.mediaFiles.clear(), familyTreeDatabase.customFields.clear(),
       familyTreeDatabase.visualizerPreferences.clear()
@@ -53,6 +54,39 @@ describe('ZIP backup restore', () => {
 
     expect((await listPeople(treeId))[0]?.givenName).toBe('Katherine')
     expect(await familyTreeDatabase.mediaFiles.get('10000000-0000-4000-8000-000000000003')).toMatchObject({ blob: expect.any(Blob) })
+  })
+
+  it('exports and restores relationship inference suppressions', async () => {
+    await saveFamilyTree({ id: treeId, name: 'Archive family', ...metadata() })
+    await savePerson({ id: personId, treeId, givenName: 'Katherine', ...metadata() })
+    const suppression = {
+      id: `${treeId}:biological_parent:${personId}:10000000-0000-4000-8000-000000000003`,
+      treeId,
+      relationshipType: 'biological_parent',
+      sourcePersonId: personId,
+      targetPersonId: '10000000-0000-4000-8000-000000000003'
+    }
+    await familyTreeDatabase.relationshipInferenceSuppressions.put(suppression)
+    await savePerson({ id: suppression.targetPersonId, treeId, givenName: 'Child', ...metadata() })
+
+    const backup = await exportBackup()
+    await familyTreeDatabase.relationshipInferenceSuppressions.clear()
+    await restoreBackup(backup)
+
+    expect(await familyTreeDatabase.relationshipInferenceSuppressions.get(suppression.id)).toEqual(suppression)
+  })
+
+  it('accepts older backups without relationship inference suppressions', async () => {
+    await saveFamilyTree({ id: treeId, name: 'Archive family', ...metadata() })
+    const zip = await JSZip.loadAsync(await exportBackup())
+    zip.remove('data/relationshipInferenceSuppressions.json')
+
+    expect(await inspectBackup(await zip.generateAsync({ type: 'blob' }))).toEqual({
+      treeCount: 1,
+      personCount: 0,
+      relationshipCount: 0,
+      mediaCount: 0
+    })
   })
 
   it('rejects invalid relationship references before replacing existing data', async () => {

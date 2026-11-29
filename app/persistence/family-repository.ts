@@ -14,10 +14,12 @@ import {
   type Media,
   type Person,
   type Relationship,
+  type RelationshipInferenceSuppression,
   type Source,
   type VisualizerPreference,
   visualizerPreferenceSchema
 } from '../domain/family'
+import { inferAutomaticRelationships } from '../domain/automatic-relationships'
 import { familyTreeDatabase } from './family-database'
 
 export async function saveFamilyTree(input: unknown): Promise<FamilyTree> {
@@ -57,9 +59,10 @@ export async function savePerson(input: unknown): Promise<Person> {
 export async function saveRelationship(input: unknown): Promise<Relationship> {
   const parsed = relationshipSchema.parse(input)
   const symmetricTypes = new Set(['sibling', 'half_sibling', 'step_sibling', 'spouse', 'former_spouse', 'partner'])
-  const relationship = symmetricTypes.has(parsed.relationshipType) && parsed.sourcePersonId > parsed.targetPersonId
+  const normalized = symmetricTypes.has(parsed.relationshipType) && parsed.sourcePersonId > parsed.targetPersonId
     ? { ...parsed, sourcePersonId: parsed.targetPersonId, targetPersonId: parsed.sourcePersonId }
     : parsed
+  const relationship = { ...normalized, origin: 'manual' as const }
 
   await familyTreeDatabase.transaction(
     'rw',
@@ -67,6 +70,7 @@ export async function saveRelationship(input: unknown): Promise<Relationship> {
       familyTreeDatabase.trees,
       familyTreeDatabase.people,
       familyTreeDatabase.relationships,
+      familyTreeDatabase.relationshipInferenceSuppressions,
       familyTreeDatabase.sources,
       familyTreeDatabase.customFields
     ],
@@ -95,12 +99,82 @@ export async function saveRelationship(input: unknown): Promise<Relationship> {
 
       await validateSources(relationship.treeId, relationship.sourceIds)
       await validateCustomValues(relationship.treeId, 'relationship', relationship.customFields)
+
+      if (existingRelationship?.origin === 'automatic' && (
+        existingRelationship.relationshipType !== relationship.relationshipType ||
+        existingRelationship.sourcePersonId !== relationship.sourcePersonId ||
+        existingRelationship.targetPersonId !== relationship.targetPersonId
+      )) {
+        await familyTreeDatabase.relationshipInferenceSuppressions.put(createRelationshipInferenceSuppression(existingRelationship))
+      }
+
       await familyTreeDatabase.relationships.put(relationship)
+
+      const currentRelationships = existingRelationships.filter(item => item.id !== relationship.id)
+      currentRelationships.push(relationship)
+      const suppressions = await familyTreeDatabase.relationshipInferenceSuppressions.where('treeId').equals(relationship.treeId).toArray()
+      const suppressedIds = new Set(suppressions.map(suppression => suppression.id))
+      const hasRequiredRelationshipCustomFields = await familyTreeDatabase.customFields
+        .where('[treeId+target]')
+        .equals([relationship.treeId, 'relationship'])
+        .filter(field => field.required)
+        .count() > 0
+
+      while (true) {
+        let inferredAny = false
+        for (const candidate of inferAutomaticRelationships(currentRelationships)) {
+          const pairKey = relationshipPairKey(candidate.sourcePersonId, candidate.targetPersonId)
+          if (currentRelationships.some(item => relationshipPairKey(item.sourcePersonId, item.targetPersonId) === pairKey)) continue
+
+          const suppression = createRelationshipInferenceSuppression({ treeId: relationship.treeId, ...candidate })
+          if (suppressedIds.has(suppression.id) || hasRequiredRelationshipCustomFields) continue
+
+          const now = new Date().toISOString()
+          const inferred = relationshipSchema.parse({
+            id: crypto.randomUUID(),
+            treeId: relationship.treeId,
+            ...candidate,
+            origin: 'automatic',
+            createdAt: now,
+            updatedAt: now
+          })
+
+          await familyTreeDatabase.relationships.put(inferred)
+          currentRelationships.push(inferred)
+          inferredAny = true
+        }
+
+        if (!inferredAny) break
+      }
+
       await touchFamilyTree(relationship.treeId)
     }
   )
 
   return relationship
+}
+
+function relationshipPairKey(sourcePersonId: string, targetPersonId: string): string {
+  return sourcePersonId < targetPersonId
+    ? `${sourcePersonId}:${targetPersonId}`
+    : `${targetPersonId}:${sourcePersonId}`
+}
+
+function createRelationshipInferenceSuppression(
+  relationship: Pick<Relationship, 'treeId' | 'relationshipType' | 'sourcePersonId' | 'targetPersonId'>
+): RelationshipInferenceSuppression {
+  const symmetricTypes = new Set(['sibling', 'half_sibling', 'step_sibling', 'spouse', 'former_spouse', 'partner'])
+  const [sourcePersonId, targetPersonId] = symmetricTypes.has(relationship.relationshipType) && relationship.sourcePersonId > relationship.targetPersonId
+    ? [relationship.targetPersonId, relationship.sourcePersonId]
+    : [relationship.sourcePersonId, relationship.targetPersonId]
+
+  return {
+    id: `${relationship.treeId}:${relationship.relationshipType}:${sourcePersonId}:${targetPersonId}`,
+    treeId: relationship.treeId,
+    relationshipType: relationship.relationshipType,
+    sourcePersonId,
+    targetPersonId
+  }
 }
 
 export async function listPeople(treeId: string): Promise<Person[]> {
@@ -152,9 +226,18 @@ function isValidCustomValue(field: CustomFieldDefinition, value: unknown): boole
 }
 
 export async function deleteRelationship(treeId: string, relationshipId: string): Promise<void> {
-  await familyTreeDatabase.transaction('rw', [familyTreeDatabase.trees, familyTreeDatabase.relationships, familyTreeDatabase.media, familyTreeDatabase.mediaFiles], async () => {
+  await familyTreeDatabase.transaction('rw', [
+    familyTreeDatabase.trees,
+    familyTreeDatabase.relationships,
+    familyTreeDatabase.relationshipInferenceSuppressions,
+    familyTreeDatabase.media,
+    familyTreeDatabase.mediaFiles
+  ], async () => {
     const relationship = await familyTreeDatabase.relationships.get(relationshipId)
     if (!relationship || relationship.treeId !== treeId) throw new Error('Relationship does not exist')
+    if (relationship.origin === 'automatic') {
+      await familyTreeDatabase.relationshipInferenceSuppressions.put(createRelationshipInferenceSuppression(relationship))
+    }
     const media = await familyTreeDatabase.media.where('treeId').equals(treeId).toArray()
     const removeMedia = media.filter(item => item.relationshipIds.includes(relationshipId) && !item.personIds.length && !item.eventIds.length && item.relationshipIds.length === 1)
     await familyTreeDatabase.media.bulkDelete(removeMedia.map(item => item.id))

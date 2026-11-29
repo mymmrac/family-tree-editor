@@ -38,6 +38,7 @@ beforeEach(async () => {
     familyTreeDatabase.trees,
     familyTreeDatabase.people,
     familyTreeDatabase.relationships,
+    familyTreeDatabase.relationshipInferenceSuppressions,
     familyTreeDatabase.events,
     familyTreeDatabase.sources,
     familyTreeDatabase.media,
@@ -47,7 +48,7 @@ beforeEach(async () => {
   ], async () => {
     await Promise.all([
       familyTreeDatabase.trees.clear(), familyTreeDatabase.people.clear(),
-      familyTreeDatabase.relationships.clear(), familyTreeDatabase.events.clear(),
+      familyTreeDatabase.relationships.clear(), familyTreeDatabase.relationshipInferenceSuppressions.clear(), familyTreeDatabase.events.clear(),
       familyTreeDatabase.sources.clear(), familyTreeDatabase.media.clear(),
       familyTreeDatabase.mediaFiles.clear(), familyTreeDatabase.customFields.clear(),
       familyTreeDatabase.visualizerPreferences.clear()

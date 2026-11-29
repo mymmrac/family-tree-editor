@@ -82,6 +82,7 @@ export const relationshipSchema = z.strictObject({
   relationshipType: z.string().trim().min(1),
   sourcePersonId: idSchema,
   targetPersonId: idSchema,
+  origin: z.enum(['manual', 'automatic']).optional(),
   startDate: genealogicalDateSchema.optional(),
   endDate: genealogicalDateSchema.optional(),
   notes: z.string().optional(),
@@ -92,6 +93,14 @@ export const relationshipSchema = z.strictObject({
   if (relationship.sourcePersonId === relationship.targetPersonId) {
     context.addIssue({ code: 'custom', message: 'A relationship cannot connect a person to themselves', path: ['targetPersonId'] })
   }
+})
+
+export const relationshipInferenceSuppressionSchema = z.strictObject({
+  id: z.string().min(1),
+  treeId: idSchema,
+  relationshipType: z.string().trim().min(1),
+  sourcePersonId: idSchema,
+  targetPersonId: idSchema
 })
 
 export const familyEventSchema = z.strictObject({
@@ -161,6 +170,7 @@ export const visualizerPreferenceSchema = z.strictObject({
 export type FamilyTree = z.infer<typeof familyTreeSchema>
 export type Person = z.infer<typeof personSchema>
 export type Relationship = z.infer<typeof relationshipSchema>
+export type RelationshipInferenceSuppression = z.infer<typeof relationshipInferenceSuppressionSchema>
 export type FamilyEvent = z.infer<typeof familyEventSchema>
 export type Source = z.infer<typeof sourceSchema>
 export type Media = z.infer<typeof mediaSchema>
