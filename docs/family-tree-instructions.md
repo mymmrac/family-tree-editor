@@ -396,6 +396,14 @@ These are different presentations of the same domain records. A
 visualizer may intentionally show only a subset of relationship types,
 but it must communicate which types are hidden or displayed.
 
+The horizontal tree places generations from left to right using explicit
+biological, adoptive, foster, and step-parent relationships. Symmetric
+spouse and sibling relationships keep people in the same generation;
+other relationship types do not determine generation placement. Its
+layout is deterministic and independent of saved network node positions.
+People without visible relationships are grouped in a separate column
+after connected generations.
+
 ### Visualizer contract
 
 Define a stable interface between the application/domain layer and each

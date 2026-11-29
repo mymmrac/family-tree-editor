@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Horizontal family tree · layout studies</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #000;
+      --surface: rgb(16, 16, 16);
+      --raised: oklch(0.21 0 23.7884);
+      --text: oklch(0.9 0 23.7884);
+      --muted: oklch(0.65 0 23.7884);
+      --bright: #fff;
+      --accent: oklch(0.85 0.18 250.132);
+      --border: oklab(0.999994 0.0000455678 0.0000200868 / 0.1);
+      --strong-border: oklch(0.3 0 23.7884);
+      --hover: oklab(0.999994 0.0000455678 0.0000200868 / 0.08);
+      --inset: oklab(1 0 0 / 0.08);
+      --sans: 'IBM Plex Sans', Inter, system-ui, -apple-system, sans-serif;
+      --ui: 14px;
+      --caption: 12px;
+      --medium: 500;
+      --semibold: 600;
+      --radius: 12px;
+      --radius-lg: 16px;
+      --pill: 9999px;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-width: 320px; background: var(--bg); color: var(--text); font: 16px/1.5 var(--sans); }
+    button { min-height: 36px; padding: 6px 13px; border: 1px solid var(--border); border-radius: var(--pill); background: var(--surface); color: var(--text); font: inherit; cursor: pointer; }
+    button:hover { background: var(--hover); }
+    button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .page { width: min(100% - 48px, 1440px); margin: 0 auto; padding: 34px 0 100px; }
+    .heading { display: flex; justify-content: space-between; align-items: flex-end; gap: 20px; margin-bottom: 20px; }
+    h1 { margin: 0; color: var(--bright); font-size: clamp(26px, 3vw, 36px); font-weight: var(--medium); letter-spacing: -.025em; line-height: 1.15; }
+    .heading p { margin: 7px 0 0; color: var(--muted); font-size: var(--ui); }
+    .tree-name { color: var(--muted); font-size: var(--ui); white-space: nowrap; }
+    .tree-name strong { color: var(--text); font-weight: var(--medium); }
+    .frame { overflow: hidden; min-height: 630px; border: 1px solid var(--strong-border); border-radius: var(--radius-lg); background: var(--bg); }
+    .toolbar { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 56px; padding: 9px 14px; border-bottom: 1px solid var(--border); }
+    .tools, .legend, .legend span, .generation-head { display: flex; align-items: center; }
+    .tools { gap: 8px; }
+    .tool { min-height: 32px; padding: 4px 11px; color: var(--muted); font-size: var(--caption); }
+    .tool.active { border-color: var(--strong-border); background: var(--raised); color: var(--bright); }
+    .legend { gap: 14px; color: var(--muted); font-size: var(--caption); }
+    .legend span { gap: 6px; white-space: nowrap; }
+    .legend i { width: 18px; border-top: 1.5px solid var(--muted); }
+    .legend i.mutual { border-top-style: dashed; }
+    .stage { position: relative; min-height: 572px; overflow: auto; background-image: radial-gradient(var(--border) .8px, transparent .8px); background-size: 24px 24px; }
+    .variant { display: none; min-width: 900px; min-height: 572px; padding: 30px 28px 42px; }
+    .variant.current { display: block; }
+    .generation-head { position: relative; z-index: 1; justify-content: center; gap: 7px; color: var(--muted); font-size: var(--caption); white-space: nowrap; }
+    .generation-head strong { color: var(--text); font-weight: var(--medium); }
+    .person { position: relative; z-index: 1; display: flex; align-items: center; gap: 10px; min-width: 0; padding: 10px 12px; border: 1px solid var(--strong-border); border-radius: var(--radius); background: var(--surface); box-shadow: var(--inset) 1px 1px 0 0 inset; }
+    .person.selected { border-color: var(--accent); background: var(--raised); }
+    .avatar { display: grid; width: 34px; height: 34px; flex: none; place-items: center; border: 1px solid var(--strong-border); border-radius: var(--pill); background: var(--raised); color: var(--text); font-size: var(--caption); }
+    .copy { min-width: 0; }
+    .copy strong, .copy small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .copy strong { color: var(--bright); font-size: var(--ui); font-weight: var(--medium); }
+    .copy small { color: var(--muted); font-size: var(--caption); }
+    .family-pair { display: grid; gap: 7px; }
+    .connector { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+    .connector path, .connector line { fill: none; stroke: var(--strong-border); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+    .connector .focus-line { stroke: var(--accent); }
+    .connector .mutual-line { stroke-dasharray: 4 4; }
+    .columns { position: relative; display: grid; grid-template-columns: repeat(4, minmax(170px, 1fr)); gap: 70px; min-height: 490px; }
+    .column { display: grid; grid-template-rows: 26px 1fr; gap: 20px; }
+    .column-people { display: flex; flex-direction: column; justify-content: space-around; gap: 20px; }
+    .column-people .person { min-height: 58px; }
+    .column:first-of-type .person { width: 100%; }
+    .column .person { min-height: 58px; }
+    .focus-flow { position: relative; display: grid; grid-template-columns: 1fr 1.18fr 1fr; gap: 62px; min-height: 490px; align-items: center; }
+    .focus-zone { display: flex; flex-direction: column; justify-content: space-evenly; gap: 14px; min-height: 410px; }
+    .focus-zone h2 { margin: 0 0 5px; color: var(--muted); font-size: var(--caption); font-weight: var(--medium); }
+    .focus-zone > div { display: grid; gap: 12px; }
+    .focus-center { display: grid; justify-items: center; align-content: center; gap: 24px; min-height: 320px; }
+    .focus-center .person { width: min(100%, 250px); padding: 15px; }
+    .focus-center .family-pair { grid-template-columns: 1fr 1fr; width: 100%; }
+    .focus-center .family-pair .person { padding: 8px; }
+    .flow-caption { color: var(--muted); font-size: var(--caption); text-align: center; }
+    .clusters { display: grid; grid-template-columns: repeat(4, minmax(170px, 1fr)); gap: 42px; min-height: 490px; }
+    .cluster-generation { display: flex; flex-direction: column; gap: 17px; }
+    .cluster-generation > .family-unit { margin: auto 0; }
+    .family-unit { position: relative; z-index: 1; display: grid; gap: 7px; padding: 10px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: oklab(1 0 0 / 0.025); }
+    .unit-label { color: var(--muted); font-size: 11px; }
+    .cluster-generation .person { padding: 8px; }
+    .cluster-generation .person .avatar { width: 30px; height: 30px; }
+    .selection-note { position: absolute; right: 16px; bottom: 14px; z-index: 2; color: var(--muted); font-size: var(--caption); }
+    .switcher { position: fixed; z-index: 5; right: 50%; bottom: 18px; display: flex; align-items: center; gap: 11px; padding: 6px 8px; transform: translateX(50%); border: 1px solid var(--strong-border); border-radius: var(--pill); background: var(--raised); box-shadow: 0 10px 30px #000; }
+    .switcher button { min-width: 36px; padding: 4px 10px; }
+    .switch-label { min-width: 190px; color: var(--bright); font-size: var(--caption); text-align: center; }
+    @media (max-width: 720px) {
+      .page { width: min(100% - 28px, 1440px); padding-top: 22px; }
+      .heading { align-items: flex-start; flex-direction: column; gap: 8px; }
+      .toolbar { align-items: flex-start; flex-direction: column; }
+      .legend { flex-wrap: wrap; gap: 8px 13px; }
+      .variant { padding-inline: 18px; }
+      .switch-label { min-width: 150px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header class="heading">
+      <div><h1>Horizontal family tree</h1><p>Three layout studies · generations progress from left to right</p></div>
+      <div class="tree-name">Family tree　<strong>Petrenko family</strong></div>
+    </header>
+    <section class="frame" aria-label="Horizontal family tree layout studies">
+      <div class="toolbar">
+        <div class="tools"><button class="tool active">Tree</button><button class="tool">Focus person</button><button class="tool">Filters</button><button class="tool">Rearrange</button></div>
+        <div class="legend" aria-label="Relationship key"><span><i></i>Parent / child</span><span><i class="mutual"></i>Spouse / partner</span></div>
+      </div>
+      <div class="stage">
+        <section class="variant" data-variant="columns" aria-label="Generation columns layout">
+          <div class="columns">
+            <svg class="connector" viewBox="0 0 1200 490" preserveAspectRatio="none" aria-hidden="true">
+              <path d="M190 130 H265 V245 H360 M190 360 H265 V245 H360"/>
+              <path d="M190 130 H265 M190 360 H265" class="mutual-line"/>
+              <path d="M470 245 H545 V140 H640 M545 245 V360 H640" class="focus-line"/>
+              <path d="M750 140 H825 V245 H920 M750 360 H825 V245 H920"/>
+              <path d="M1030 245 H1080 V145 H1160 M1080 245 V360 H1160"/>
+              <path d="M750 140 H825" class="mutual-line"/>
+            </svg>
+            <div class="column"><div class="generation-head"><strong>Generation 1</strong><span>Great-grandparents</span></div><div class="column-people"><div class="family-pair"><div class="person"><span class="avatar">OM</span><span class="copy"><strong>Olena Mykolaivna</strong><small>1902–1986</small></span></div><div class="person"><span class="avatar">PM</span><span class="copy"><strong>Petro Mykolaiovych</strong><small>1898–1971</small></span></div></div></div></div>
+            <div class="column"><div class="generation-head"><strong>Generation 2</strong><span>Grandparents</span></div><div class="column-people"><div class="person"><span class="avatar">AP</span><span class="copy"><strong>Anna Petrenko</strong><small>1928–2004</small></span></div><div class="person"><span class="avatar">IP</span><span class="copy"><strong>Ivan Petrenko</strong><small>1925–1993</small></span></div></div></div>
+            <div class="column"><div class="generation-head"><strong>Generation 3</strong><span>Parents</span></div><div class="column-people"><div class="family-pair"><div class="person"><span class="avatar">MP</span><span class="copy"><strong>Mykola Petrenko</strong><small>1951–</small></span></div><div class="person"><span class="avatar">NP</span><span class="copy"><strong>Nadiia Petrenko</strong><small>1954–</small></span></div></div></div></div>
+            <div class="column"><div class="generation-head"><strong>Generation 4</strong><span>Children</span></div><div class="column-people"><div class="person selected"><span class="avatar">OP</span><span class="copy"><strong>Olha Petrenko</strong><small>1980–</small></span></div><div class="person"><span class="avatar">TP</span><span class="copy"><strong>Taras Petrenko</strong><small>1983–</small></span></div></div></div>
+          </div>
+          <span class="selection-note">Click a person to view details</span>
+        </section>
+
+        <section class="variant" data-variant="focus" aria-label="Focused ancestor and descendant layout">
+          <div class="focus-flow">
+            <svg class="connector" viewBox="0 0 1200 490" preserveAspectRatio="none" aria-hidden="true">
+              <path d="M265 130 H395 V245 H500 M265 360 H395 V245 H500"/>
+              <path d="M700 245 H805 V130 H935 M805 245 V360 H935" class="focus-line"/>
+              <path d="M700 245 H805 V245 H935"/>
+              <path d="M90 130 H160 M90 360 H160" class="mutual-line"/>
+              <path d="M1000 130 H1080 M1000 360 H1080" class="mutual-line"/>
+            </svg>
+            <div class="focus-zone"><div><h2>Ancestors</h2><div class="family-pair"><div class="person"><span class="avatar">OM</span><span class="copy"><strong>Olena Mykolaivna</strong><small>1902–1986 · parent</small></span></div><div class="person"><span class="avatar">PM</span><span class="copy"><strong>Petro Mykolaiovych</strong><small>1898–1971 · parent</small></span></div></div></div><div class="person"><span class="avatar">AP</span><span class="copy"><strong>Anna Petrenko</strong><small>1928–2004 · grandparent</small></span></div></div>
+            <div class="focus-center"><span class="flow-caption">Parents and partners</span><div class="family-pair"><div class="person"><span class="avatar">MP</span><span class="copy"><strong>Mykola</strong><small>parent</small></span></div><div class="person"><span class="avatar">NP</span><span class="copy"><strong>Nadiia</strong><small>parent</small></span></div></div><div class="person selected"><span class="avatar">OP</span><span class="copy"><strong>Olha Petrenko</strong><small>Selected person · 1980–</small></span></div><span class="flow-caption">Previous generations ←　→ Next generations</span></div>
+            <div class="focus-zone"><div><h2>Descendants</h2><div class="family-pair"><div class="person"><span class="avatar">TP</span><span class="copy"><strong>Taras Petrenko</strong><small>1983– · sibling</small></span></div><div class="person"><span class="avatar">IK</span><span class="copy"><strong>Iryna Kovalenko</strong><small>1982– · partner</small></span></div></div></div><div class="person"><span class="avatar">DP</span><span class="copy"><strong>Danylo Petrenko</strong><small>2010– · child</small></span></div></div>
+          </div>
+          <span class="selection-note">Selected person stays central as you navigate</span>
+        </section>
+
+        <section class="variant" data-variant="clusters" aria-label="Family cluster lanes layout">
+          <div class="clusters">
+            <svg class="connector" viewBox="0 0 1200 490" preserveAspectRatio="none" aria-hidden="true">
+              <path d="M215 145 H305 V245 H385 M215 340 H305 V245 H385"/>
+              <path d="M500 245 H590 V155 H680 M590 245 V345 H680" class="focus-line"/>
+              <path d="M800 155 H885 V245 H965 M885 345 V245 H965"/>
+              <path d="M800 155 H885" class="mutual-line"/>
+            </svg>
+            <div class="cluster-generation"><div class="generation-head"><strong>Generation 1</strong><span>1900s</span></div><div class="family-unit"><span class="unit-label">Petrenko household</span><div class="person"><span class="avatar">OM</span><span class="copy"><strong>Olena</strong><small>1902–1986</small></span></div><div class="person"><span class="avatar">PM</span><span class="copy"><strong>Petro</strong><small>1898–1971</small></span></div></div></div>
+            <div class="cluster-generation"><div class="generation-head"><strong>Generation 2</strong><span>1920s</span></div><div class="family-unit"><span class="unit-label">Children</span><div class="person"><span class="avatar">AP</span><span class="copy"><strong>Anna</strong><small>1928–2004</small></span></div><div class="person"><span class="avatar">IP</span><span class="copy"><strong>Ivan</strong><small>1925–1993</small></span></div></div></div>
+            <div class="cluster-generation"><div class="generation-head"><strong>Generation 3</strong><span>1950s</span></div><div class="family-unit"><span class="unit-label">Mykola’s family</span><div class="person selected"><span class="avatar">MP</span><span class="copy"><strong>Mykola Petrenko</strong><small>1951– · parent</small></span></div><div class="person"><span class="avatar">NP</span><span class="copy"><strong>Nadiia Petrenko</strong><small>1954– · spouse</small></span></div></div></div>
+            <div class="cluster-generation"><div class="generation-head"><strong>Generation 4</strong><span>1980s</span></div><div class="family-unit"><span class="unit-label">Children</span><div class="person"><span class="avatar">OP</span><span class="copy"><strong>Olha Petrenko</strong><small>1980–</small></span></div><div class="person"><span class="avatar">TP</span><span class="copy"><strong>Taras Petrenko</strong><small>1983–</small></span></div></div></div>
+          </div>
+          <span class="selection-note">Family units keep spouses and shared children together</span>
+        </section>
+      </div>
+    </section>
+  </main>
+  <nav class="switcher" aria-label="Layout studies">
+    <button type="button" data-step="-1" aria-label="Previous layout">←</button>
+    <span class="switch-label" aria-live="polite"></span>
+    <button type="button" data-step="1" aria-label="Next layout">→</button>
+  </nav>
+  <script>
+    const variants = [
+      { key: 'columns', name: 'Generation columns' },
+      { key: 'focus', name: 'Ancestor / descendant focus' },
+      { key: 'clusters', name: 'Family-cluster lanes' }
+    ]
+    const sections = [...document.querySelectorAll('.variant')]
+    const label = document.querySelector('.switch-label')
+    let activeVariant = variants[0].key
+
+    function showVariant(key, updateUrl = false) {
+      const current = variants.find(variant => variant.key === key) || variants[0]
+      activeVariant = current.key
+      for (const section of sections) section.classList.toggle('current', section.dataset.variant === current.key)
+      label.textContent = `${variants.indexOf(current) + 1} / 3 · ${current.name}`
+      if (updateUrl) history.replaceState(null, '', `?variant=${current.key}`)
+    }
+
+    for (const button of document.querySelectorAll('[data-step]')) {
+      button.addEventListener('click', () => {
+        const index = variants.findIndex(variant => variant.key === activeVariant)
+        const next = (index + Number(button.dataset.step) + variants.length) % variants.length
+        showVariant(variants[next].key, true)
+      })
+    }
+    document.addEventListener('keydown', event => {
+      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+      if (event.target instanceof HTMLElement && (event.target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(event.target.tagName))) return
+      document.querySelector(`[data-step="${event.key === 'ArrowRight' ? 1 : -1}"]`).click()
+    })
+    showVariant(new URLSearchParams(location.search).get('variant'))
+  </script>
+</body>
+</html>

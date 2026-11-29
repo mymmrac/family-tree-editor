@@ -53,7 +53,7 @@ const layoutSeed = ref(0)
 const nodePositions = ref<Record<string, XYPosition>>({})
 const showIsolatedPeople = ref(true)
 const focusedView = ref(false)
-const visualizer = ref<'network' | 'timeline'>('network')
+const visualizer = ref<'network' | 'family-tree' | 'timeline'>('network')
 const panel = ref<'person' | 'relationship' | 'event' | 'source' | 'field' | null>(null)
 const errorMessage = ref('')
 const notice = ref('')
@@ -252,7 +252,7 @@ async function refresh(): Promise<void> {
   visualizer.value = 'network'
   hiddenRelationshipTypes.value = []
   const preference = await getVisualizerPreference(treeId, 'workspace')
-  if (preference?.data.visualizer === 'timeline' || preference?.data.visualizer === 'network') {
+  if (preference?.data.visualizer === 'timeline' || preference?.data.visualizer === 'network' || preference?.data.visualizer === 'family-tree') {
     visualizer.value = preference.data.visualizer
   }
   const savedHiddenTypes = preference?.data?.hiddenRelationshipTypes
@@ -722,7 +722,7 @@ function loadMorePeople(): void {
   peopleDisplayLimit.value += 200
 }
 
-function selectVisualizer(value: 'network' | 'timeline'): void {
+function selectVisualizer(value: 'network' | 'family-tree' | 'timeline'): void {
   visualizer.value = value
   void persistVisualizerPreference()
 }
@@ -858,13 +858,15 @@ onBeforeUnmount(() => {
           <div class="visualization-header">
             <div class="view-tabs" role="tablist" :aria-label="t('visualizer.title')">
               <button role="tab" :aria-selected="visualizer === 'network'" :class="{ active: visualizer === 'network' }" @click="selectVisualizer('network')">{{ t('visualizer.network') }}</button>
+              <button role="tab" :aria-selected="visualizer === 'family-tree'" :class="{ active: visualizer === 'family-tree' }" @click="selectVisualizer('family-tree')">{{ t('visualizer.familyTree') }}</button>
               <button role="tab" :aria-selected="visualizer === 'timeline'" :class="{ active: visualizer === 'timeline' }" @click="selectVisualizer('timeline')">{{ t('visualizer.timeline') }}</button>
             </div>
-            <button type="button" :disabled="(!selectedPersonId && !focusedView) || visualizer !== 'network'" @click="focusedView ? showAllPeople() : focusSelectedPerson()">{{ focusedView ? t('actions.showAll') : t('actions.center') }}</button>
+            <button type="button" :disabled="(!selectedPersonId && !focusedView) || visualizer === 'timeline'" @click="focusedView ? showAllPeople() : focusSelectedPerson()">{{ focusedView ? t('actions.showAll') : t('actions.center') }}</button>
           </div>
 
           <FamilyNetwork
-            v-if="visualizer === 'network'"
+            v-if="visualizer !== 'timeline'"
+            :layout="visualizer === 'family-tree' ? 'family-tree' : 'network'"
             :people="graphPeople"
             :relationships="relationships"
             :relationship-types="visibleRelationshipTypes"

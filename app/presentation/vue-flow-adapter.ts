@@ -161,6 +161,80 @@ const handleNormals: Record<HandleSide, XYPosition> = {
 }
 const nodeWidth = 140
 const nodeHeight = 48
+const parentRelationshipTypes = new Set(['biological_parent', 'adoptive_parent', 'foster_parent', 'step_parent'])
+
+function familyTreePositions(people: Person[], relationships: Relationship[]): Map<string, XYPosition> {
+  const parents = new Map(people.map(person => [person.id, person.id]))
+  const findRoot = (personId: string): string => {
+    const parentId = parents.get(personId)
+    if (!parentId || parentId === personId) return personId
+
+    const rootId = findRoot(parentId)
+    parents.set(personId, rootId)
+    return rootId
+  }
+
+  for (const relationship of relationships) {
+    if (relationshipStyles[relationship.relationshipType]?.directed !== false) continue
+
+    const sourceRoot = findRoot(relationship.sourcePersonId)
+    const targetRoot = findRoot(relationship.targetPersonId)
+    if (sourceRoot !== targetRoot) parents.set(targetRoot, sourceRoot)
+  }
+
+  const groups = [...new Set(people.map(person => findRoot(person.id)))]
+  const outgoing = new Map(groups.map(group => [group, [] as string[]]))
+  const incomingCount = new Map(groups.map(group => [group, 0]))
+  const parentLinks = new Set<string>()
+
+  for (const relationship of relationships) {
+    if (!parentRelationshipTypes.has(relationship.relationshipType)) continue
+
+    const parentGroup = findRoot(relationship.sourcePersonId)
+    const childGroup = findRoot(relationship.targetPersonId)
+    const linkKey = `${parentGroup}:${childGroup}`
+    if (parentGroup === childGroup || parentLinks.has(linkKey)) continue
+
+    parentLinks.add(linkKey)
+    outgoing.get(parentGroup)?.push(childGroup)
+    incomingCount.set(childGroup, (incomingCount.get(childGroup) || 0) + 1)
+  }
+
+  const generations = new Map(groups.map(group => [group, 0]))
+  const ready = groups.filter(group => incomingCount.get(group) === 0)
+  for (let index = 0; index < ready.length; index++) {
+    const parentGroup = ready[index]
+    for (const childGroup of outgoing.get(parentGroup) || []) {
+      generations.set(childGroup, Math.max(generations.get(childGroup) || 0, (generations.get(parentGroup) || 0) + 1))
+      const remainingParents = (incomingCount.get(childGroup) || 0) - 1
+      incomingCount.set(childGroup, remainingParents)
+      if (remainingParents === 0) ready.push(childGroup)
+    }
+  }
+
+  const unresolvedGroups = groups.filter(group => (incomingCount.get(group) || 0) > 0)
+  if (unresolvedGroups.length) {
+    const nextGeneration = Math.max(...generations.values()) + 1
+    for (const group of unresolvedGroups) generations.set(group, nextGeneration)
+  }
+
+  const generationRows = new Map<number, number>()
+  const positions = new Map<string, XYPosition>()
+  const relatedPeople = new Set(relationships.flatMap(relationship => [relationship.sourcePersonId, relationship.targetPersonId]))
+  const rightmostGeneration = Math.max(0, ...people
+    .filter(person => relatedPeople.has(person.id))
+    .map(person => generations.get(findRoot(person.id)) || 0))
+  const isolatedColumn = relatedPeople.size ? rightmostGeneration + 1 : 0
+
+  for (const person of people) {
+    const generation = relatedPeople.has(person.id) ? generations.get(findRoot(person.id)) || 0 : isolatedColumn
+    const row = generationRows.get(generation) || 0
+    positions.set(person.id, { x: generation * 300, y: row * 120 })
+    generationRows.set(generation, row + 1)
+  }
+
+  return positions
+}
 
 function handlePosition(position: XYPosition, side: HandleSide): XYPosition {
   switch (side) {
@@ -262,7 +336,8 @@ export function toFamilyGraph(
   selectedPersonId = '',
   positions: Record<string, XYPosition> = {},
   showIsolatedPeople = true,
-  layoutSeed = 0
+  layoutSeed = 0,
+  layout: 'network' | 'family-tree' = 'network'
 ): { nodes: Node[]; edges: Edge[] } {
   const peopleById = new Set(people.map(person => person.id))
   const visibleRelationships = relationships.filter(relationship =>
@@ -272,7 +347,9 @@ export function toFamilyGraph(
   const connectedPeople = new Set(visibleRelationships.flatMap(relationship => [relationship.sourcePersonId, relationship.targetPersonId]))
   const visiblePeople = showIsolatedPeople ? people : people.filter(person => connectedPeople.has(person.id))
   const visibleIds = new Set(visiblePeople.map(person => person.id))
-  const positionsById = layoutPositions(visiblePeople, visibleRelationships, positions, layoutSeed)
+  const positionsById = layout === 'family-tree'
+    ? familyTreePositions(visiblePeople, visibleRelationships)
+    : layoutPositions(visiblePeople, visibleRelationships, positions, layoutSeed)
   const edgeHandles = chooseEdgeHandles(visibleRelationships, positionsById)
   const peopleWithFilteredRelationships = new Set(relationships
     .filter(relationship => hiddenTypes.includes(relationship.relationshipType))

@@ -20,6 +20,7 @@ const props = defineProps<{
   layoutSeed: number
   nodePositions: Record<string, XYPosition>
   showIsolatedPeople: boolean
+  layout: 'network' | 'family-tree'
   filtersLabel: string
   focusHopsLabel: string
   showIsolatedLabel: string
@@ -66,7 +67,8 @@ const graph = computed(() => toFamilyGraph(
   props.selectedPersonId,
   props.nodePositions,
   props.showIsolatedPeople,
-  props.layoutSeed
+  props.layoutSeed,
+  props.layout
 ))
 
 function saveNodePosition(event: { node: Node }): void {
@@ -155,10 +157,11 @@ function createRelationship(connection: Connection): void {
       <span><strong aria-hidden="true">↔</strong>{{ mutualLabel }}</span>
     </div>
     <VueFlow
-      :key="`${focused ? selectedPersonId : 'all'}:${layoutVersion}`"
+      :key="`${layout}:${focused ? selectedPersonId : 'all'}:${layoutVersion}`"
       :nodes="graph.nodes"
       :edges="graph.edges"
       connection-mode="loose"
+      :nodes-draggable="layout === 'network'"
       fit-view-on-init
       @connect="createRelationship"
       @node-drag-stop="saveNodePosition"
@@ -178,7 +181,7 @@ function createRelationship(connection: Connection): void {
       <MiniMap pannable zoomable />
       <Controls />
     </VueFlow>
-    <div class="graph-actions">
+    <div v-if="layout === 'network'" class="graph-actions">
       <button type="button" @click="rearrange">{{ rearrangeLabel }}</button>
     </div>
     <div

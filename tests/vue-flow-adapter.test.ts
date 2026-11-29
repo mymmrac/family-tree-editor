@@ -89,6 +89,67 @@ describe('Vue Flow presentation adapter', () => {
     expect(rearrangedGraph.nodes[1].position).not.toEqual(initialGraph.nodes[1].position)
   })
 
+  it('places parent generations left to right and spouses in the same generation', () => {
+    const { people, relationships } = graphRecords()
+    const siblingId = '30000000-0000-4000-8000-000000000009'
+    const sibling = personSchema.parse({ id: siblingId, treeId, givenName: 'Dorothy', ...metadata() })
+    const otherParentRelationship = relationshipSchema.parse({
+      id: '30000000-0000-4000-8000-000000000010', treeId,
+      relationshipType: 'biological_parent', sourcePersonId: personOneId,
+      targetPersonId: '30000000-0000-4000-8000-000000000006', ...metadata()
+    })
+    const siblingRelationship = relationshipSchema.parse({
+      id: '30000000-0000-4000-8000-000000000011', treeId,
+      relationshipType: 'sibling', sourcePersonId: personTwoId, targetPersonId: siblingId, ...metadata()
+    })
+    const graph = toFamilyGraph([...people, sibling], [...relationships, otherParentRelationship, siblingRelationship], [], undefined, undefined, '', {
+      [personOneId]: { x: 900, y: 0 },
+      [personTwoId]: { x: 450, y: 0 },
+      ['30000000-0000-4000-8000-000000000006']: { x: 0, y: 0 }
+    }, true, 0, 'family-tree')
+    const positions = new Map(graph.nodes.map(node => [node.id, node.position]))
+
+    expect(positions.get(personOneId)?.x).toBe(positions.get(personTwoId)?.x)
+    expect(positions.get(personTwoId)?.x).toBe(positions.get(siblingId)?.x)
+    expect(positions.get(personTwoId)?.x).toBeLessThan(positions.get('30000000-0000-4000-8000-000000000006')!.x)
+    expect(graph.edges.find(edge => edge.id === relationships[1].id)).toMatchObject({
+      source: personTwoId,
+      target: '30000000-0000-4000-8000-000000000006',
+      sourceHandle: 'right',
+      targetHandle: 'left'
+    })
+  })
+
+  it('places people without visible relationships in a separate column', () => {
+    const { people, relationships } = graphRecords()
+    const isolatedPeople = [
+      personSchema.parse({ id: '30000000-0000-4000-8000-000000000013', treeId, givenName: 'Dorothy', ...metadata() }),
+      personSchema.parse({ id: '30000000-0000-4000-8000-000000000014', treeId, givenName: 'Alan', ...metadata() })
+    ]
+    const graph = toFamilyGraph([...people, ...isolatedPeople], relationships, [], undefined, undefined, '', {}, true, 0, 'family-tree')
+    const positions = new Map(graph.nodes.map(node => [node.id, node.position]))
+    const isolatedColumn = positions.get(isolatedPeople[0].id)!.x
+
+    expect(positions.get(isolatedPeople[1].id)?.x).toBe(isolatedColumn)
+    expect(isolatedColumn).toBeGreaterThan(positions.get(personOneId)!.x)
+    expect(isolatedColumn).toBeGreaterThan(positions.get('30000000-0000-4000-8000-000000000006')!.x)
+
+    const isolatedGraph = toFamilyGraph(isolatedPeople, [], [], undefined, undefined, '', {}, true, 0, 'family-tree')
+    expect(isolatedGraph.nodes.map(node => node.position.x)).toEqual([0, 0])
+  })
+
+  it('does not use guardian relationships to determine generations', () => {
+    const { people } = graphRecords()
+    const guardianRelationship = relationshipSchema.parse({
+      id: '30000000-0000-4000-8000-000000000012', treeId,
+      relationshipType: 'guardian', sourcePersonId: personOneId, targetPersonId: personTwoId, ...metadata()
+    })
+    const graph = toFamilyGraph(people.slice(0, 2), [guardianRelationship], [], undefined, undefined, '', {}, true, 0, 'family-tree')
+
+    expect(graph.nodes[0].position.x).toBe(graph.nodes[1].position.x)
+    expect(graph.edges[0]).toMatchObject({ source: personOneId, target: personTwoId, markerEnd: { type: MarkerType.ArrowClosed } })
+  })
+
   it('chooses edge handles from the current node arrangement without changing relationship direction', () => {
     const { people, relationships } = graphRecords()
     const horizontalGraph = toFamilyGraph(people.slice(0, 2), relationships.slice(0, 1), [], undefined, undefined, '', {
