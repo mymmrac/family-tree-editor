@@ -12,3 +12,5 @@ part of the project is changed.
 For any UI and design related tasks refer to `docs/design-language.md`.
 
 For changes related to network visualizer review (and update if needed) `docs/network-graph-visualization.md`.
+
+For changes related to relationship rules and auto edge creation refer to `docs/auto-relationship.md`.
