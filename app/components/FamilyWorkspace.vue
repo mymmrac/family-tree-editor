@@ -729,7 +729,12 @@ watch(locale, value => {
 })
 watch(searchQuery, () => { peopleDisplayLimit.value = 200 })
 
+function handleKeydown(event: KeyboardEvent): void {
+  if (event.key === 'Escape' && panel.value) panel.value = null
+}
+
 onMounted(async () => {
+  window.addEventListener('keydown', handleKeydown)
   const savedLocale = localStorage.getItem('family-tree-locale')
   if (savedLocale === 'en' || savedLocale === 'uk') await setLocale(savedLocale)
   try {
@@ -742,7 +747,10 @@ onMounted(async () => {
   }
 })
 
-onBeforeUnmount(() => Object.values(mediaUrls.value).forEach(url => URL.revokeObjectURL(url)))
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', handleKeydown)
+  Object.values(mediaUrls.value).forEach(url => URL.revokeObjectURL(url))
+})
 </script>
 
 <template>
@@ -886,7 +894,6 @@ onBeforeUnmount(() => Object.values(mediaUrls.value).forEach(url => URL.revokeOb
                   <strong>{{ displayName(people.find(person => person.id === (relationship.sourcePersonId === selectedPersonId ? relationship.targetPersonId : relationship.sourcePersonId))!) }}</strong>
                   <small>{{ relationshipTypeLabel(relationship.relationshipType) }}</small>
                 </button>
-                <label class="icon-upload" :aria-label="t('actions.uploadMedia')">＋<input class="sr-only" type="file" multiple @change="uploadMedia($event, { relationshipId: relationship.id })"></label>
                 <button :aria-label="t('actions.edit')" @click="openRelationship(relationship)">✎</button>
                 <button :aria-label="t('actions.delete')" @click="removeRelationshipRecord(relationship.id)">×</button>
               </div>
