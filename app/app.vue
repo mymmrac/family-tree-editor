@@ -1,6 +1,12 @@
+<script setup lang="ts">
+import { defineAsyncComponent } from 'vue'
+
+const FamilyWorkspace = defineAsyncComponent(() => import('./components/FamilyWorkspace.vue'))
+</script>
+
 <template>
   <div>
     <NuxtRouteAnnouncer />
-    <NuxtWelcome />
+    <FamilyWorkspace />
   </div>
 </template>

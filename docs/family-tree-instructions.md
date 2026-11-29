@@ -588,3 +588,7 @@ The project is not considered complete until:
 -   Invalid imports do not corrupt or partially overwrite existing data.
 -   The application clearly communicates browser storage limitations and
     encourages regular backups.
+
+### Current implementation archive notes
+
+The ZIP backup currently contains `manifest.json`, record arrays in `data/trees.json`, `people.json`, `relationships.json`, `events.json`, `sources.json`, `media.json`, and `customFields.json`, plus original binary files at `media/<media-id>`. Its manifest uses format identifier `family-tree-backup` and format version `1`. Restore is replace-only; merge and migrations for later versions remain future work.
