@@ -120,7 +120,7 @@ const eventTypeLabels = ['birth', 'death', 'marriage', 'adoption', 'baptism', 'e
 const genderOptions = ['female', 'male', 'non_binary', 'other', 'unknown']
 
 function displayName(person: Person): string {
-  return [person.preferredName || person.givenName, person.middleName, person.familyName].filter(Boolean).join(' ') || t('common.unnamedPerson')
+  return [person.preferredName || person.givenName, person.familyName].filter(Boolean).join(' ') || t('common.unnamedPerson')
 }
 
 function relationshipTypeLabel(type: string): string {
@@ -147,8 +147,12 @@ function eventSortDate(event: FamilyEvent): string {
 }
 
 function humanSize(bytes: number): string {
-  const size = bytes < 1024 * 1024 ? bytes / 1024 : bytes / (1024 * 1024)
-  const unit = bytes < 1024 * 1024 ? 'KB' : 'MB'
+  const size = bytes < 1024 * 1024
+    ? bytes / 1024
+    : bytes < 1024 * 1024 * 1024
+      ? bytes / (1024 * 1024)
+      : bytes / (1024 * 1024 * 1024)
+  const unit = bytes < 1024 * 1024 ? 'KB' : bytes < 1024 * 1024 * 1024 ? 'MB' : 'GB'
   return `${new Intl.NumberFormat(locale.value, { maximumFractionDigits: 1 }).format(size)} ${unit}`
 }
 
@@ -310,11 +314,14 @@ function openPerson(person?: Person): void {
   panel.value = 'person'
 }
 
-function openRelationship(relationship?: Relationship): void {
+function openRelationship(relationship?: Relationship, sourcePersonId?: string, targetPersonId?: string): void {
+  const defaultSourcePersonId = sourcePersonId || selectedPersonId.value || people.value[0]?.id || ''
+  const defaultTargetPersonId = targetPersonId || people.value.find(person => person.id !== defaultSourcePersonId)?.id || ''
+
   Object.assign(relationshipDraft, {
     id: relationship?.id || '',
-    sourcePersonId: relationship?.sourcePersonId || selectedPersonId.value || people.value[0]?.id || '',
-    targetPersonId: relationship?.targetPersonId || people.value.find(person => person.id !== selectedPersonId.value)?.id || '',
+    sourcePersonId: relationship?.sourcePersonId || defaultSourcePersonId,
+    targetPersonId: relationship?.targetPersonId || defaultTargetPersonId,
     relationshipType: relationship && relationshipTypes.includes(relationship.relationshipType as (typeof relationshipTypes)[number])
       ? relationship.relationshipType : 'custom',
     customType: relationship && !relationshipTypes.includes(relationship.relationshipType as (typeof relationshipTypes)[number])
@@ -325,6 +332,12 @@ function openRelationship(relationship?: Relationship): void {
   clearValues(relationshipCustomValues)
   Object.assign(relationshipCustomValues, relationship?.customFields || {})
   panel.value = 'relationship'
+}
+
+function openRelationshipFromConnection(sourcePersonId: string, targetPersonId: string): void {
+  if (sourcePersonId === targetPersonId) return
+
+  openRelationship(undefined, sourcePersonId, targetPersonId)
 }
 
 async function saveRelationshipDraft(): Promise<void> {
@@ -719,10 +732,17 @@ onBeforeUnmount(() => Object.values(mediaUrls.value).forEach(url => URL.revokeOb
             :selected-person-id="selectedPersonId"
             :focused="focusedView"
             :filters-label="t('visualizer.filters')"
+            :direction-legend-label="t('graph.directionLegend')"
+            :one-way-label="t('graph.oneWay')"
+            :mutual-label="t('graph.mutual')"
+            :canvas-menu-label="t('graph.canvasMenu')"
+            :add-person-label="t('actions.addPerson')"
             :large-graph-hint="t('visualizer.largeGraph')"
             :show-large-graph-hint="graphIsLimited"
             @select-person="selectVisualizerPerson"
             @toggle-relationship-type="toggleRelationshipType"
+            @add-person="openPerson()"
+            @create-relationship="openRelationshipFromConnection"
           />
           <div v-else class="timeline-view">
             <p v-if="!timelineEvents.length" class="muted">{{ t('visualizer.noEvents') }}</p>
@@ -805,7 +825,7 @@ onBeforeUnmount(() => Object.values(mediaUrls.value).forEach(url => URL.revokeOb
         </aside>
       </div>
 
-      <footer class="statusbar"><span>{{ t('app.storage') }}</span><span>{{ storageText }}</span><span class="backup-reminder">{{ t('app.backupReminder') }}</span></footer>
+      <footer class="statusbar"><span>{{ storageText }}</span><span class="backup-reminder">{{ t('app.backupReminder') }}</span></footer>
     </template>
 
     <div v-if="panel" class="modal-backdrop" @click.self="panel = null">

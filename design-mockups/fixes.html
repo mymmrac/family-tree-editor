@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Family Tree interaction fixes</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --color-bg: #000000;
+      --color-surface: rgb(16, 16, 16);
+      --color-surface-elevated: oklch(0.21 0 23.7884);
+      --color-text: oklch(0.9 0 23.7884);
+      --color-text-muted: oklch(0.65 0 23.7884);
+      --color-text-bright: rgb(255, 255, 255);
+      --color-text-heading-soft: oklch(0.85 0 23.7884);
+      --color-accent: oklch(0.85 0.18 250.132);
+      --color-accent-bright: oklch(0.9 0.04 250.132);
+      --color-accent-surface: oklch(0.25 0.06 250.132);
+      --color-border: oklab(0.999994 0.0000455678 0.0000200868 / 0.1);
+      --color-border-strong: oklch(0.3 0 23.7884);
+      --color-hover-surface: oklab(0.999994 0.0000455678 0.0000200868 / 0.08);
+      --font-sans: 'IBM Plex Sans', Inter, system-ui, sans-serif;
+      --font-size-ui: 14px;
+      --font-size-caption: 12px;
+      --font-weight-regular: 400;
+      --font-weight-medium: 500;
+      --font-weight-semibold: 600;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+      --radius-pill: 9999px;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--color-bg); color: var(--color-text); font: 16px/1.5 var(--font-sans); }
+    button, input { font: inherit; }
+    button { color: inherit; }
+    main { width: min(1440px, 100%); margin: auto; padding: 48px 32px 72px; }
+    h1 { margin: 0 0 10px; color: var(--color-text-bright); font-size: clamp(32px, 4vw, 48px); font-weight: var(--font-weight-medium); line-height: 1.1; letter-spacing: -.025em; }
+    .intro { max-width: 760px; margin-bottom: 36px; color: var(--color-text-muted); }
+    .intro p { margin: 0; }
+    .concept { margin: 46px 0 0; }
+    .concept-head { display: flex; justify-content: space-between; align-items: baseline; gap: 20px; margin-bottom: 12px; }
+    .concept h2 { margin: 0; color: var(--color-text-bright); font-size: 22px; font-weight: var(--font-weight-medium); }
+    .concept-head p { margin: 0; color: var(--color-text-muted); font-size: var(--font-size-ui); }
+    .app { overflow: hidden; border: 1px solid var(--color-border-strong); border-radius: var(--radius-lg); background: var(--color-bg); }
+    .appbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 52px; padding: 8px 16px; border-bottom: 1px solid var(--color-border); color: var(--color-text-heading-soft); font-size: var(--font-size-ui); }
+    .appbar strong { color: var(--color-text-bright); font-weight: var(--font-weight-medium); }
+    .toolbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 44px; padding: 6px 12px; border-bottom: 1px solid var(--color-border); color: var(--color-text-muted); font-size: var(--font-size-caption); }
+    .toolbar strong { color: var(--color-text); font-weight: var(--font-weight-medium); }
+    .button { min-height: 30px; padding: 4px 11px; border: 1px solid var(--color-border); border-radius: var(--radius-pill); background: var(--color-surface); font-size: var(--font-size-caption); }
+    .button.primary { border-color: transparent; background: var(--color-accent-surface); color: var(--color-accent-bright); }
+    .workspace { display: grid; grid-template-columns: minmax(0, 1fr) 260px; min-height: 430px; }
+    .canvas { position: relative; min-width: 0; overflow: hidden; background-image: radial-gradient(var(--color-border) 1px, transparent 1px); background-size: 22px 22px; }
+    .canvas svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+    .edge { fill: none; stroke: var(--color-border-strong); stroke-width: 2; }
+    .edge.active { stroke: var(--color-accent); stroke-width: 2.5; }
+    .edge-label { position: absolute; z-index: 1; padding: 2px 7px; border: 1px solid var(--color-border); border-radius: var(--radius-pill); background: var(--color-bg); color: var(--color-text-muted); font-size: 10px; white-space: nowrap; }
+    .edge-label.parent { top: 39%; left: 44%; }
+    .edge-label.spouse { top: 10%; left: 48%; }
+    .node { position: absolute; z-index: 2; display: grid; width: 128px; min-height: 54px; place-content: center; padding: 7px 10px; border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); background: var(--color-surface); text-align: center; }
+    .node strong { color: var(--color-text-bright); font-size: var(--font-size-ui); font-weight: var(--font-weight-medium); }
+    .node small { color: var(--color-text-muted); font-size: var(--font-size-caption); }
+    .node.selected { border-color: var(--color-accent); background: var(--color-surface-elevated); }
+    .olena { top: 9%; left: 25%; }.petro { top: 9%; left: 59%; }.anna { top: 43%; left: 8%; }.ivan { top: 43%; left: 43%; }.maria { top: 43%; left: 75%; }.mykola { top: 76%; left: 25%; }
+    .handle { position: absolute; z-index: 3; width: 10px; height: 10px; border: 2px solid var(--color-surface); border-radius: 50%; background: var(--color-accent); box-shadow: 0 0 0 1px var(--color-accent); }
+    .handle.right { top: 50%; right: -6px; transform: translateY(-50%); }
+    .handle.left { top: 50%; left: -6px; transform: translateY(-50%); }
+    .handle.top { top: -6px; left: 50%; transform: translateX(-50%); }
+    .handle.bottom { bottom: -6px; left: 50%; transform: translateX(-50%); }
+    .context-menu { position: absolute; z-index: 5; top: 58%; left: 61%; width: 154px; padding: 5px; border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); background: var(--color-surface-elevated); box-shadow: 0 10px 24px var(--color-bg); }
+    .context-menu div { padding: 7px 9px; border-radius: 8px; color: var(--color-text); font-size: var(--font-size-caption); }
+    .context-menu div:first-child { background: var(--color-hover-surface); color: var(--color-text-bright); }
+    .inspector { padding: 14px; border-left: 1px solid var(--color-border); background: var(--color-surface); }
+    .inspector h3 { margin: 0 0 12px; color: var(--color-text-bright); font-size: var(--font-size-ui); font-weight: var(--font-weight-medium); }
+    .field { margin: 0 0 12px; }
+    .field label { display: flex; align-items: center; gap: 4px; margin-bottom: 5px; color: var(--color-text); font-size: var(--font-size-caption); }
+    .required { color: var(--color-accent); font-weight: var(--font-weight-semibold); }
+    .field input { width: 100%; height: 34px; padding: 6px 9px; border: 1px solid var(--color-border); border-radius: 8px; background: var(--color-bg); color: var(--color-text); }
+    .legend { position: absolute; z-index: 1; bottom: 12px; left: 12px; display: flex; gap: 12px; padding: 7px 9px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-text-muted); font-size: 10px; }
+    .legend span { display: inline-flex; align-items: center; gap: 5px; }
+    .legend i { width: 16px; height: 2px; background: var(--color-accent); }
+    .legend i.symmetric { background: var(--color-border-strong); }
+    .guide { position: absolute; z-index: 1; top: 18px; right: 14px; max-width: 210px; padding: 8px 10px; border: 1px solid var(--color-accent); border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-text); font-size: var(--font-size-caption); }
+    .guide b { display: block; margin-bottom: 2px; color: var(--color-accent-bright); font-weight: var(--font-weight-medium); }
+    .active-path { position: absolute; z-index: 1; top: 57%; left: 32%; width: 18%; border-top: 2px dashed var(--color-accent); transform: rotate(12deg); }
+    .choice { position: absolute; z-index: 4; top: 65%; left: 38%; padding: 9px 11px; border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); background: var(--color-surface-elevated); color: var(--color-text); font-size: var(--font-size-caption); }
+    .choice strong { display: block; margin-bottom: 4px; color: var(--color-text-bright); font-weight: var(--font-weight-medium); }
+    .note { margin: 10px 0 0; color: var(--color-text-muted); font-size: var(--font-size-caption); }
+    @media (max-width: 760px) {
+      main { padding: 30px 16px 48px; }
+      .concept-head { align-items: flex-start; flex-direction: column; gap: 3px; }
+      .workspace { grid-template-columns: minmax(0, 1fr); }
+      .canvas { min-height: 400px; }
+      .inspector { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; border-top: 1px solid var(--color-border); border-left: 0; }
+      .inspector h3 { grid-column: 1 / -1; }
+      .node { width: 110px; }
+      .context-menu { left: 55%; }
+    }
+    @media (max-width: 480px) {
+      .appbar { align-items: flex-start; flex-direction: column; }
+      .toolbar { align-items: flex-start; flex-direction: column; }
+      .node { width: 92px; padding: 6px 4px; }
+      .node strong { font-size: var(--font-size-caption); }
+      .anna { left: 2%; }.ivan { left: 36%; }.maria { left: 70%; }
+      .context-menu { left: 52%; }
+      .legend { gap: 6px; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header class="intro">
+      <h1>Interaction fixes</h1>
+      <p>Three static directions for relation direction cues and canvas interactions. Each includes a right-click person menu, draggable connection points, a required marker after its label, and IBM Plex Sans as the intended typeface. Right-click and drag states are depicted, not interactive.</p>
+    </header>
+
+    <section class="concept" id="explicit">
+      <div class="concept-head"><h2>01 · Always visible</h2><p>Clear controls, direct labels, minimal interpretation</p></div>
+      <div class="app">
+        <div class="appbar"><strong>Petrenko family</strong><span>Network · 18 people</span><button class="button">Add relationship</button></div>
+        <div class="toolbar"><span>Drag a connection point to another person · right-click the canvas to add a person</span><strong>All relationships visible</strong></div>
+        <div class="workspace">
+          <div class="canvas">
+            <svg viewBox="0 0 760 430" preserveAspectRatio="none" aria-hidden="true">
+              <defs><marker id="arrow-a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="var(--color-accent)" /></marker></defs>
+              <path class="edge" d="M345 67 L488 67" />
+              <path class="edge active" d="M315 101 C300 155 258 174 211 205" marker-end="url(#arrow-a)" />
+              <path class="edge active" d="M525 101 C500 158 455 179 404 205" marker-end="url(#arrow-a)" />
+              <path class="edge" d="M264 229 C304 229 322 229 360 229" />
+              <path class="edge active" d="M390 256 C382 297 367 321 348 348" marker-end="url(#arrow-a)" />
+            </svg>
+            <div class="edge-label spouse">Spouse · mutual</div><div class="edge-label parent">Parent of →</div>
+            <div class="node olena"><strong>Olena Mykolaivna</strong><small>1902–1986</small><i class="handle right"></i><i class="handle bottom"></i></div>
+            <div class="node petro"><strong>Petro Mykolaiovych</strong><small>1898–1971</small><i class="handle left"></i><i class="handle bottom"></i></div>
+            <div class="node anna"><strong>Anna Petrenko</strong><small>1928–2004</small><i class="handle right"></i></div>
+            <div class="node ivan selected"><strong>Ivan Petrenko</strong><small>1925–1993</small><i class="handle left"></i><i class="handle right"></i><i class="handle top"></i><i class="handle bottom"></i></div>
+            <div class="node maria"><strong>Maria Petrenko</strong><small>1930–2011</small><i class="handle left"></i></div>
+            <div class="node mykola"><strong>Mykola Petrenko</strong><small>1951–</small><i class="handle top"></i></div>
+            <div class="context-menu"><div>＋ Add person</div><div>Add relationship</div><div>Fit view</div></div>
+            <div class="legend"><span><i></i> Directional</span><span><i class="symmetric"></i> Mutual</span></div>
+          </div>
+          <aside class="inspector"><h3>New person</h3><div class="field"><label>Given name <span class="required">*</span></label><input value="Nadiia" readonly></div><div class="field"><label>Family name <span class="required">*</span></label><input value="Petrenko" readonly></div><button class="button primary">Save person</button></aside>
+        </div>
+      </div>
+      <p class="note">Every node exposes connection points; relation type and direction stay visible on the graph.</p>
+    </section>
+
+    <section class="concept" id="focused">
+      <div class="concept-head"><h2>02 · Focus on selection</h2><p>Quieter graph until a person is selected</p></div>
+      <div class="app">
+        <div class="appbar"><strong>Petrenko family</strong><span>Network · 18 people</span><button class="button">＋ Person</button></div>
+        <div class="toolbar"><span>Right-click anywhere on the canvas to add a person</span><strong>Selected: Ivan Petrenko</strong></div>
+        <div class="workspace">
+          <div class="canvas">
+            <svg viewBox="0 0 760 430" preserveAspectRatio="none" aria-hidden="true">
+              <defs><marker id="arrow-b" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="var(--color-accent)" /></marker></defs>
+              <path class="edge" d="M345 67 L488 67" />
+              <path class="edge active" d="M315 101 C300 155 258 174 211 205" marker-end="url(#arrow-b)" />
+              <path class="edge active" d="M525 101 C500 158 455 179 404 205" marker-end="url(#arrow-b)" />
+              <path class="edge" d="M264 229 C304 229 322 229 360 229" />
+              <path class="edge" d="M390 256 C382 297 367 321 348 348" />
+            </svg>
+            <div class="edge-label spouse">Spouse</div><div class="edge-label parent">Parent of →</div>
+            <div class="node olena"><strong>Olena Mykolaivna</strong><small>1902–1986</small></div>
+            <div class="node petro"><strong>Petro Mykolaiovych</strong><small>1898–1971</small></div>
+            <div class="node anna"><strong>Anna Petrenko</strong><small>1928–2004</small></div>
+            <div class="node ivan selected"><strong>Ivan Petrenko</strong><small>1925–1993</small><i class="handle left"></i><i class="handle right"></i><i class="handle top"></i><i class="handle bottom"></i></div>
+            <div class="node maria"><strong>Maria Petrenko</strong><small>1930–2011</small></div>
+            <div class="node mykola"><strong>Mykola Petrenko</strong><small>1951–</small></div>
+            <div class="context-menu"><div>＋ Add person</div><div>Add relationship</div><div>Fit view</div></div>
+            <div class="legend"><span><i></i> Directional</span><span><i class="symmetric"></i> Mutual</span></div>
+          </div>
+          <aside class="inspector"><h3>New person</h3><div class="field"><label>Given name <span class="required">*</span></label><input value="Nadiia" readonly></div><div class="field"><label>Family name <span class="required">*</span></label><input value="Petrenko" readonly></div><button class="button primary">Save person</button></aside>
+        </div>
+      </div>
+      <p class="note">Connection points appear only on the selected person; arrowheads and concise relation labels remain visible.</p>
+    </section>
+
+    <section class="concept" id="guided">
+      <div class="concept-head"><h2>03 · Guided connection</h2><p>Make the drag-and-create action explicit</p></div>
+      <div class="app">
+        <div class="appbar"><strong>Petrenko family</strong><span>Network · 18 people</span><button class="button primary">＋ Add person</button></div>
+        <div class="toolbar"><span><strong>Creating a relation</strong> · Drag from the selected person to a target</span><button class="button">Cancel</button></div>
+        <div class="workspace">
+          <div class="canvas">
+            <svg viewBox="0 0 760 430" preserveAspectRatio="none" aria-hidden="true">
+              <defs><marker id="arrow-c" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="var(--color-accent)" /></marker></defs>
+              <path class="edge" d="M345 67 L488 67" />
+              <path class="edge" d="M315 101 C300 155 258 174 211 205" marker-end="url(#arrow-c)" />
+              <path class="edge" d="M525 101 C500 158 455 179 404 205" marker-end="url(#arrow-c)" />
+              <path class="edge" d="M264 229 C304 229 322 229 360 229" />
+              <path class="edge" d="M390 256 C382 297 367 321 348 348" />
+            </svg>
+            <div class="edge-label spouse">Spouse · mutual</div><div class="edge-label parent">Parent of →</div>
+            <div class="node olena"><strong>Olena Mykolaivna</strong><small>1902–1986</small></div>
+            <div class="node petro"><strong>Petro Mykolaiovych</strong><small>1898–1971</small></div>
+            <div class="node anna"><strong>Anna Petrenko</strong><small>1928–2004</small></div>
+            <div class="node ivan selected"><strong>Ivan Petrenko</strong><small>1925–1993</small><i class="handle right"></i><i class="handle top"></i></div>
+            <div class="node maria"><strong>Maria Petrenko</strong><small>1930–2011</small><i class="handle left"></i></div>
+            <div class="node mykola"><strong>Mykola Petrenko</strong><small>1951–</small></div>
+            <div class="active-path"></div>
+            <div class="guide"><b>Choose a relationship</b>Choose which person the arrow points to.</div>
+            <div class="choice"><strong>Relation type</strong>Parent of →<br>Spouse · mutual</div>
+            <div class="context-menu"><div>＋ Add person</div><div>Add relationship</div><div>Fit view</div></div>
+            <div class="legend"><span><i></i> Directional</span><span><i class="symmetric"></i> Mutual</span></div>
+          </div>
+          <aside class="inspector"><h3>New person</h3><div class="field"><label>Given name <span class="required">*</span></label><input value="Nadiia" readonly></div><div class="field"><label>Family name <span class="required">*</span></label><input value="Petrenko" readonly></div><button class="button primary">Save person</button></aside>
+        </div>
+      </div>
+      <p class="note">A short creation mode explains source, target, and relationship type while the user draws a new connection.</p>
+    </section>
+  </main>
+</body>
+</html>

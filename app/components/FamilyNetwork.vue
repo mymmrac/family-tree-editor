@@ -2,8 +2,8 @@
 import { Background } from '@vue-flow/background'
 import { Controls } from '@vue-flow/controls'
 import { MiniMap } from '@vue-flow/minimap'
-import { VueFlow } from '@vue-flow/core'
-import { computed } from 'vue'
+import { VueFlow, type Connection, type NodeMouseEvent } from '@vue-flow/core'
+import { computed, ref } from 'vue'
 import type { Person, Relationship } from '../domain/family'
 import { toFamilyGraph } from '../presentation/vue-flow-adapter'
 
@@ -17,6 +17,11 @@ const props = defineProps<{
   selectedPersonId: string
   focused: boolean
   filtersLabel: string
+  directionLegendLabel: string
+  oneWayLabel: string
+  mutualLabel: string
+  canvasMenuLabel: string
+  addPersonLabel: string
   largeGraphHint: string
   showLargeGraphHint: boolean
 }>()
@@ -24,27 +29,75 @@ const props = defineProps<{
 const emit = defineEmits<{
   (event: 'selectPerson', personId: string): void
   (event: 'toggleRelationshipType', type: string, checked: boolean): void
+  (event: 'addPerson'): void
+  (event: 'createRelationship', sourcePersonId: string, targetPersonId: string): void
 }>()
+
+const graphFrame = ref<HTMLDivElement | null>(null)
+const contextMenuPosition = ref<[number, number] | null>(null)
+const contextMenuStyle = computed(() => {
+  const position = contextMenuPosition.value
+  if (!position) return undefined
+
+  return {
+    '--context-menu-x': position[0] + 'px',
+    '--context-menu-y': position[1] + 'px'
+  }
+})
 
 const graph = computed(() => toFamilyGraph(
   props.people,
   props.relationships,
   props.hiddenRelationshipTypes,
   type => props.relationshipLabels[type] || type.replaceAll('_', ' '),
-  person => props.personLabels[person.id] || ''
+  person => props.personLabels[person.id] || '',
+  props.selectedPersonId
 ))
 
 function selectNode(event: { node: { id: string } }): void {
+  closeContextMenu()
   emit('selectPerson', event.node.id)
 }
 
 function updateFilter(type: string, event: Event): void {
   emit('toggleRelationshipType', type, (event.target as HTMLInputElement).checked)
 }
+
+function closeContextMenu(): void {
+  contextMenuPosition.value = null
+}
+
+function openContextMenu(event: MouseEvent): void {
+  event.preventDefault()
+
+  const frame = graphFrame.value as HTMLElement | null
+  if (!frame) return
+
+  const bounds = frame.getBoundingClientRect()
+  const maxLeft = Math.max(8, bounds.width - 188)
+  const maxTop = Math.max(8, bounds.height - 60)
+  contextMenuPosition.value = [
+    Math.min(Math.max(event.clientX - bounds.left, 8), maxLeft),
+    Math.min(Math.max(event.clientY - bounds.top, 8), maxTop)
+  ]
+}
+
+function openNodeContextMenu(event: NodeMouseEvent): void {
+  openContextMenu(event.event as MouseEvent)
+}
+
+function createRelationship(connection: Connection): void {
+  closeContextMenu()
+
+  const { source, target } = connection
+  if (!source || !target || source === target) return
+
+  emit('createRelationship', source, target)
+}
 </script>
 
 <template>
-  <div class="graph-frame">
+  <div ref="graphFrame" class="graph-frame" @keydown.esc="closeContextMenu">
     <div class="relationship-filters">
       <span>{{ filtersLabel }}</span>
       <label v-for="type in relationshipTypes" :key="type">
@@ -53,11 +106,35 @@ function updateFilter(type: string, event: Event): void {
       </label>
     </div>
     <p v-if="showLargeGraphHint" class="graph-hint">{{ largeGraphHint }}</p>
-    <VueFlow :key="focused ? selectedPersonId : 'all'" :nodes="graph.nodes" :edges="graph.edges" fit-view-on-init @node-click="selectNode">
+    <div class="direction-legend" :aria-label="directionLegendLabel">
+      <span>{{ directionLegendLabel }}</span>
+      <span><strong aria-hidden="true">→</strong>{{ oneWayLabel }}</span>
+      <span><strong aria-hidden="true">↔</strong>{{ mutualLabel }}</span>
+    </div>
+    <VueFlow
+      :key="focused ? selectedPersonId : 'all'"
+      :nodes="graph.nodes"
+      :edges="graph.edges"
+      fit-view-on-init
+      @connect="createRelationship"
+      @node-click="selectNode"
+      @node-context-menu="openNodeContextMenu"
+      @pane-click="closeContextMenu"
+      @pane-context-menu="openContextMenu"
+    >
       <Background pattern-color="var(--color-border-strong)" :gap="24" />
       <MiniMap pannable zoomable />
       <Controls />
     </VueFlow>
+    <div
+      v-if="contextMenuPosition"
+      class="graph-context-menu"
+      role="group"
+      :aria-label="canvasMenuLabel"
+      :style="contextMenuStyle"
+    >
+      <button type="button" @click="emit('addPerson'); closeContextMenu()">{{ addPersonLabel }}</button>
+    </div>
   </div>
 </template>
 
@@ -68,6 +145,8 @@ function updateFilter(type: string, event: Event): void {
 :deep(.vue-flow__node.selected) { border-color: var(--color-accent); background: var(--color-surface-elevated); }
 :deep(.vue-flow__node.selectable:hover) { box-shadow: var(--color-inset-highlight) 1px 1px 0 0 inset; }
 :deep(.vue-flow__handle) { border-color: var(--color-surface); }
+:deep(.vue-flow__node:not(.selected) .vue-flow__handle) { opacity: 0; pointer-events: none; }
+:deep(.vue-flow__node:not(.selected):hover .vue-flow__handle), :deep(.vue-flow__node.selected .vue-flow__handle) { opacity: 1; pointer-events: auto; }
 :deep(.vue-flow__edge-path) { stroke: var(--color-border-strong); }
 :deep(.vue-flow__edge.updating .vue-flow__edge-path) { stroke: var(--color-accent); }
 :deep(.vue-flow__nodesselection-rect), :deep(.vue-flow__selection) { border: 1px dotted var(--color-accent-glow-55); background: var(--color-accent-glow-06); }
@@ -83,6 +162,12 @@ function updateFilter(type: string, event: Event): void {
 .relationship-filters span { color: var(--color-text-heading-soft); font-size: var(--font-size-ui); font-weight: var(--font-weight-medium); }
 .relationship-filters label { display: flex; align-items: center; gap: .5rem; color: var(--color-text-muted); }
 .relationship-filters input { width: 16px; min-width: 16px; height: 16px; min-height: 16px; margin: 0; padding: 0; accent-color: var(--color-accent); }
+.direction-legend { position: absolute; z-index: 4; top: 12px; right: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .7rem; max-width: 260px; padding: .55rem .7rem; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-text-muted); font-size: var(--font-size-caption); }
+.direction-legend > span:first-child { color: var(--color-text-heading-soft); font-weight: var(--font-weight-medium); }
+.direction-legend strong { margin-right: .25rem; color: var(--color-accent); font-size: var(--font-size-ui); }
+.graph-context-menu { --context-menu-x: 0px; --context-menu-y: 0px; position: absolute; z-index: 6; top: var(--context-menu-y); left: var(--context-menu-x); min-width: 180px; padding: .3rem; border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); background: var(--color-surface-elevated); }
+.graph-context-menu button { width: 100%; min-height: 36px; border: 0; border-radius: var(--radius-sm); background: transparent; text-align: left; }
+.graph-context-menu button:hover { background: var(--color-hover-surface); }
 .graph-hint { position: absolute; z-index: 3; top: 1rem; left: 50%; max-width: min(360px, calc(100% - 230px)); margin: 0; padding: .55rem .85rem; transform: translateX(-50%); border: 1px solid var(--color-border); border-radius: var(--radius-pill); background: var(--color-surface); color: var(--color-text-muted); font-size: var(--font-size-caption); text-align: center; pointer-events: none; }
-@media (max-width: 700px) { .graph-frame { min-height: 420px; }.relationship-filters { top: 8px; left: 8px; max-width: 160px; max-height: 45%; }.graph-hint { top: 8px; right: 8px; left: auto; max-width: calc(100% - 180px); transform: none; }:deep(.vue-flow__minimap) { display: none; } }
+@media (max-width: 700px) { .graph-frame { min-height: 420px; }.relationship-filters { top: 8px; left: 8px; max-width: 160px; max-height: 45%; }.direction-legend { top: auto; right: 8px; bottom: 8px; max-width: calc(100% - 180px); }.graph-hint { top: 8px; right: 8px; left: auto; max-width: calc(100% - 180px); transform: none; }:deep(.vue-flow__minimap) { display: none; } }
 </style>
