@@ -64,6 +64,12 @@ const personDraft = reactive({
   biography: '', notes: '', tags: [] as string[], sourceIds: [] as string[]
 })
 const customValues = reactive<Record<string, string | number | boolean | string[]>>({})
+const lastSelectValues = reactive({
+  personGender: '', personStatus: 'unknown', relationshipSource: '', relationshipTarget: '',
+  relationshipType: 'biological_parent', relationshipCustomType: '', eventType: 'other', eventCustomType: '',
+  fieldTarget: 'person', fieldType: 'text'
+})
+const lastCustomSelectValues = reactive<Record<string, string | string[]>>({})
 const relationshipDraft = reactive({ id: '', sourcePersonId: '', targetPersonId: '', relationshipType: 'biological_parent', customType: '', startDate: '', endDate: '', notes: '', sourceIds: [] as string[] })
 const relationshipCustomValues = reactive<Record<string, string | number | boolean | string[]>>({})
 const eventDraft = reactive({ id: '', type: 'other', customType: '', title: '', date: '', place: '', description: '', personIds: [] as string[], sourceIds: [] as string[] })
@@ -106,7 +112,9 @@ const graphPeople = computed(() => {
 })
 const graphIsLimited = computed(() => graphPeople.value.length === 250 && visiblePeople.value.length > graphPeople.value.length)
 const relationshipLabels = computed(() => Object.fromEntries(visibleRelationshipTypes.value.map(type => [type, relationshipTypeLabel(type)])))
-const personLabels = computed(() => Object.fromEntries(graphPeople.value.map(person => [person.id, displayName(person)])))
+const personLabels = computed(() => Object.fromEntries(graphPeople.value.map(person => [
+  person.id, [displayName(person), personLifeDates(person)].filter(Boolean).join('\n')
+])))
 const visibleRelationshipTypes = computed(() => [...new Set([
   ...relationshipTypes.filter(type => type !== 'custom'),
   ...relationships.value.map(relationship => relationship.relationshipType)
@@ -139,6 +147,57 @@ function removeTagLabel(tag: string): string {
 
 function displayDate(date?: GenealogicalDate): string {
   return formatGenealogicalDate(date)
+}
+
+function personLifeDates(person: Person): string {
+  return [person.birthDate, person.deathDate].filter(Boolean).map(displayDate).join(' – ')
+}
+
+function displayDetailValue(value: unknown): string {
+  if (Array.isArray(value)) return value.map(displayDetailValue).filter(Boolean).join(', ')
+  if (value && typeof value === 'object') return JSON.stringify(value) || ''
+  return value == null ? '' : String(value)
+}
+
+function genderLabel(gender?: string): string {
+  return gender && genderOptions.includes(gender) ? t(`people.gender_${gender}`) : gender || ''
+}
+
+function livingStatusLabel(status: string): string {
+  return status === 'living' || status === 'deceased' || status === 'unknown' ? t(`people.${status}`) : status
+}
+
+function customSelectCacheKey(field: CustomFieldDefinition): string {
+  return `${activeTreeId.value}:${field.target}:${field.key}`
+}
+
+function isValidCustomSelectValue(field: CustomFieldDefinition, value: unknown): value is string | string[] {
+  if (field.type === 'choice') return typeof value === 'string' && field.options.includes(value)
+  return field.type === 'multi_choice' && Array.isArray(value) && value.every(option => typeof option === 'string' && field.options.includes(option))
+}
+
+function restoreCustomSelectValues(
+  fields: CustomFieldDefinition[], values: Record<string, string | number | boolean | string[]>
+): void {
+  for (const field of fields) {
+    if (field.type !== 'choice' && field.type !== 'multi_choice') continue
+    if (values[field.key] !== undefined) continue
+
+    const previousValue = lastCustomSelectValues[customSelectCacheKey(field)]
+    if (isValidCustomSelectValue(field, previousValue)) {
+      values[field.key] = Array.isArray(previousValue) ? [...previousValue] : previousValue
+    }
+  }
+}
+
+function rememberCustomSelectValues(
+  fields: CustomFieldDefinition[], values: Record<string, string | number | boolean | string[]>
+): void {
+  for (const field of fields) {
+    if ((field.type !== 'choice' && field.type !== 'multi_choice') || !isValidCustomSelectValue(field, values[field.key])) continue
+    const value = values[field.key]
+    lastCustomSelectValues[customSelectCacheKey(field)] = Array.isArray(value) ? [...value] : value as string
+  }
 }
 
 function eventSortDate(event: FamilyEvent): string {
@@ -302,35 +361,44 @@ function openPerson(person?: Person): void {
     id: person?.id || '', givenName: person?.givenName || '', middleName: person?.middleName || '',
     familyName: person?.familyName || '', birthName: person?.birthName || '', preferredName: person?.preferredName || '',
     aliases: person?.aliases.join(', ') || '', title: person?.title || '', suffix: person?.suffix || '',
-    gender: person?.gender || '', pronouns: person?.pronouns || '',
+    gender: person ? person.gender || '' : lastSelectValues.personGender, pronouns: person?.pronouns || '',
     birthDate: dateToDraft(person?.birthDate), birthPlace: person?.birthPlace || '',
     deathDate: dateToDraft(person?.deathDate), deathPlace: person?.deathPlace || '',
-    livingStatus: person?.livingStatus || 'unknown', occupation: person?.occupation || '', education: person?.education || '',
+    livingStatus: person?.livingStatus || lastSelectValues.personStatus, occupation: person?.occupation || '', education: person?.education || '',
     nationality: person?.nationality || '', religion: person?.religion || '', deathCause: person?.deathCause || '',
     biography: person?.biography || '', notes: person?.notes || '', tags: [...(person?.tags || [])], sourceIds: [...(person?.sourceIds || [])]
   })
   clearValues(customValues)
   Object.assign(customValues, person?.customFields || {})
+  restoreCustomSelectValues(personFields.value, customValues)
   panel.value = 'person'
 }
 
 function openRelationship(relationship?: Relationship, sourcePersonId?: string, targetPersonId?: string): void {
-  const defaultSourcePersonId = sourcePersonId || selectedPersonId.value || people.value[0]?.id || ''
-  const defaultTargetPersonId = targetPersonId || people.value.find(person => person.id !== defaultSourcePersonId)?.id || ''
+  const isPersonInTree = (personId: string): boolean => people.value.some(person => person.id === personId)
+  const defaultSourcePersonId = (sourcePersonId && isPersonInTree(sourcePersonId) ? sourcePersonId : '') ||
+    (isPersonInTree(lastSelectValues.relationshipSource) ? lastSelectValues.relationshipSource : '') ||
+    (isPersonInTree(selectedPersonId.value) ? selectedPersonId.value : '') || people.value[0]?.id || ''
+  const defaultTargetPersonId = (targetPersonId && isPersonInTree(targetPersonId) && targetPersonId !== defaultSourcePersonId ? targetPersonId : '') ||
+    (isPersonInTree(lastSelectValues.relationshipTarget) && lastSelectValues.relationshipTarget !== defaultSourcePersonId ? lastSelectValues.relationshipTarget : '') ||
+    people.value.find(person => person.id !== defaultSourcePersonId)?.id || ''
+  const relationshipType = relationship
+    ? relationshipTypes.includes(relationship.relationshipType as (typeof relationshipTypes)[number]) ? relationship.relationshipType : 'custom'
+    : relationshipTypes.includes(lastSelectValues.relationshipType as (typeof relationshipTypes)[number]) ? lastSelectValues.relationshipType : 'custom'
 
   Object.assign(relationshipDraft, {
     id: relationship?.id || '',
     sourcePersonId: relationship?.sourcePersonId || defaultSourcePersonId,
     targetPersonId: relationship?.targetPersonId || defaultTargetPersonId,
-    relationshipType: relationship && relationshipTypes.includes(relationship.relationshipType as (typeof relationshipTypes)[number])
-      ? relationship.relationshipType : 'custom',
+    relationshipType,
     customType: relationship && !relationshipTypes.includes(relationship.relationshipType as (typeof relationshipTypes)[number])
-      ? relationship.relationshipType : '',
+      ? relationship.relationshipType : relationship ? '' : lastSelectValues.relationshipCustomType,
     startDate: dateToDraft(relationship?.startDate), endDate: dateToDraft(relationship?.endDate),
     notes: relationship?.notes || '', sourceIds: relationship?.sourceIds || []
   })
   clearValues(relationshipCustomValues)
   Object.assign(relationshipCustomValues, relationship?.customFields || {})
+  restoreCustomSelectValues(relationshipFields.value, relationshipCustomValues)
   panel.value = 'relationship'
 }
 
@@ -361,13 +429,14 @@ async function saveRelationshipDraft(): Promise<void> {
 function openEvent(event?: FamilyEvent): void {
   Object.assign(eventDraft, {
     id: event?.id || '',
-    type: event && eventTypeLabels.includes(event.type) ? event.type : event ? 'custom' : 'other',
-    customType: event && !eventTypeLabels.includes(event.type) ? event.type : '', title: event?.title || '',
+    type: event ? eventTypeLabels.includes(event.type) ? event.type : 'custom' : eventTypeLabels.includes(lastSelectValues.eventType) ? lastSelectValues.eventType : 'other',
+    customType: event ? !eventTypeLabels.includes(event.type) ? event.type : '' : lastSelectValues.eventCustomType, title: event?.title || '',
     date: dateToDraft(event?.date), place: event?.place || '',
     description: event?.description || '', personIds: event?.participants.map(person => person.personId) || (selectedPersonId.value ? [selectedPersonId.value] : []), sourceIds: event?.sourceIds || []
   })
   clearValues(eventCustomValues)
   Object.assign(eventCustomValues, event?.customFields || {})
+  restoreCustomSelectValues(eventFields.value, eventCustomValues)
   panel.value = 'event'
 }
 
@@ -415,12 +484,33 @@ async function saveSourceDraft(): Promise<void> {
 function openField(field?: CustomFieldDefinition): void {
   Object.assign(fieldDraft, {
     id: field?.id || '', name: field?.name || '', key: field?.key || '',
-    target: field?.target || 'person', type: field?.type || 'text',
+    target: field?.target || lastSelectValues.fieldTarget, type: field?.type || lastSelectValues.fieldType,
     options: field?.options.join(', ') || '', required: field?.required || false,
     description: field?.description || ''
   })
   panel.value = 'field'
 }
+
+watch(panel, (_, previous) => {
+  if (previous === 'person') {
+    lastSelectValues.personGender = personDraft.gender
+    lastSelectValues.personStatus = personDraft.livingStatus
+    rememberCustomSelectValues(personFields.value, customValues)
+  } else if (previous === 'relationship') {
+    lastSelectValues.relationshipSource = relationshipDraft.sourcePersonId
+    lastSelectValues.relationshipTarget = relationshipDraft.targetPersonId
+    lastSelectValues.relationshipType = relationshipDraft.relationshipType
+    lastSelectValues.relationshipCustomType = relationshipDraft.customType
+    rememberCustomSelectValues(relationshipFields.value, relationshipCustomValues)
+  } else if (previous === 'event') {
+    lastSelectValues.eventType = eventDraft.type
+    lastSelectValues.eventCustomType = eventDraft.customType
+    rememberCustomSelectValues(eventFields.value, eventCustomValues)
+  } else if (previous === 'field') {
+    lastSelectValues.fieldTarget = fieldDraft.target
+    lastSelectValues.fieldType = fieldDraft.type
+  }
+})
 
 async function saveFieldDraft(): Promise<void> {
   if (!activeTreeId.value) return
@@ -675,7 +765,7 @@ onBeforeUnmount(() => Object.values(mediaUrls.value).forEach(url => URL.revokeOb
     <section v-else-if="!trees.length" class="empty-state setup-state">
       <p class="eyebrow">{{ t('app.title') }}</p><h1>{{ t('tree.empty') }}</h1>
       <form class="tree-create" @submit.prevent="createTree">
-        <label>{{ t('tree.name') }}<input v-model="treeDraft.name" required autofocus></label>
+        <label><span>{{ t('tree.name') }} <span class="required-marker" aria-hidden="true">*</span></span><input v-model="treeDraft.name" required autofocus></label>
         <label>{{ t('tree.description') }}<textarea v-model="treeDraft.description" rows="3" /></label>
         <button class="primary" type="submit">{{ t('tree.create') }}</button>
       </form>
@@ -707,7 +797,7 @@ onBeforeUnmount(() => Object.values(mediaUrls.value).forEach(url => URL.revokeOb
           <p v-else-if="!visiblePeople.length" class="muted">{{ t('visualizer.noResults') }}</p>
           <button v-for="person in visiblePeoplePage" :key="person.id" class="person-row" :class="{ selected: person.id === selectedPersonId }" @click="selectVisualizerPerson(person.id)">
             <span class="avatar">{{ (person.preferredName || person.givenName || '?').slice(0, 1).toLocaleUpperCase(locale) }}</span>
-            <span class="person-row-copy"><strong>{{ displayName(person) }}</strong><small>{{ person.birthDate ? displayDate(person.birthDate) : person.occupation || ' ' }}</small></span>
+            <span class="person-row-copy"><strong>{{ displayName(person) }}</strong><small>{{ personLifeDates(person) || person.occupation || ' ' }}</small></span>
           </button>
           <button v-if="visiblePeople.length > peopleDisplayLimit" class="load-more" @click="loadMorePeople">{{ t('people.loadMore', { count: Math.min(visiblePeople.length - peopleDisplayLimit, 200) }) }}</button>
         </aside>
@@ -760,8 +850,32 @@ onBeforeUnmount(() => Object.values(mediaUrls.value).forEach(url => URL.revokeOb
         <aside class="details-panel" :aria-label="t('people.title')">
           <template v-if="selectedPerson">
             <div class="detail-heading"><div><p class="eyebrow">{{ t('people.title') }}</p><h1>{{ displayName(selectedPerson) }}</h1></div><div class="compact-actions"><button :aria-label="t('actions.edit')" @click="openPerson(selectedPerson)">✎</button><button :aria-label="t('actions.delete')" @click="deleteSelectedPerson">×</button></div></div>
-            <p v-if="selectedPerson.birthDate || selectedPerson.birthPlace" class="detail-line">{{ displayDate(selectedPerson.birthDate) }}<span v-if="selectedPerson.birthDate && selectedPerson.birthPlace"> · </span>{{ selectedPerson.birthPlace }}</p>
-            <p v-if="selectedPerson.deathDate || selectedPerson.deathPlace" class="detail-line">{{ displayDate(selectedPerson.deathDate) }}<span v-if="selectedPerson.deathDate && selectedPerson.deathPlace"> · </span>{{ selectedPerson.deathPlace }}</p>
+            <p v-if="selectedPerson.birthPlace" class="detail-line"><strong>{{ t('people.birthPlace') }}:</strong> {{ selectedPerson.birthPlace }}</p>
+            <p v-if="selectedPerson.deathDate || selectedPerson.deathPlace" class="detail-line"><span v-if="selectedPerson.deathDate"><strong>{{ t('people.deathDate') }}:</strong> {{ displayDate(selectedPerson.deathDate) }}</span><span v-if="selectedPerson.deathDate && selectedPerson.deathPlace"> · </span><span v-if="selectedPerson.deathPlace"><strong>{{ t('people.deathPlace') }}:</strong> {{ selectedPerson.deathPlace }}</span></p>
+            <dl class="person-facts">
+              <div v-if="selectedPerson.preferredName && selectedPerson.preferredName !== selectedPerson.givenName"><dt>{{ t('people.givenName') }}</dt><dd>{{ selectedPerson.givenName }}</dd></div>
+              <div v-if="selectedPerson.middleName"><dt>{{ t('people.middleName') }}</dt><dd>{{ selectedPerson.middleName }}</dd></div>
+              <div v-if="selectedPerson.birthDate"><dt>{{ t('people.birthDate') }}</dt><dd>{{ displayDate(selectedPerson.birthDate) }}</dd></div>
+              <div v-if="selectedPerson.birthName"><dt>{{ t('people.birthName') }}</dt><dd>{{ selectedPerson.birthName }}</dd></div>
+              <div v-if="selectedPerson.preferredName"><dt>{{ t('people.preferredName') }}</dt><dd>{{ selectedPerson.preferredName }}</dd></div>
+              <div v-if="selectedPerson.aliases.length"><dt>{{ t('people.aliases') }}</dt><dd>{{ selectedPerson.aliases.join(', ') }}</dd></div>
+              <div v-if="selectedPerson.title"><dt>{{ t('people.titleField') }}</dt><dd>{{ selectedPerson.title }}</dd></div>
+              <div v-if="selectedPerson.suffix"><dt>{{ t('people.suffix') }}</dt><dd>{{ selectedPerson.suffix }}</dd></div>
+              <div v-if="selectedPerson.gender"><dt>{{ t('people.gender') }}</dt><dd>{{ genderLabel(selectedPerson.gender) }}</dd></div>
+              <div v-if="selectedPerson.pronouns"><dt>{{ t('people.pronouns') }}</dt><dd>{{ selectedPerson.pronouns }}</dd></div>
+              <div><dt>{{ t('people.status') }}</dt><dd>{{ livingStatusLabel(selectedPerson.livingStatus) }}</dd></div>
+              <div v-if="selectedPerson.occupation"><dt>{{ t('people.occupation') }}</dt><dd>{{ selectedPerson.occupation }}</dd></div>
+              <div v-if="selectedPerson.education"><dt>{{ t('people.education') }}</dt><dd>{{ selectedPerson.education }}</dd></div>
+              <div v-if="selectedPerson.nationality"><dt>{{ t('people.nationality') }}</dt><dd>{{ selectedPerson.nationality }}</dd></div>
+              <div v-if="selectedPerson.religion"><dt>{{ t('people.religion') }}</dt><dd>{{ selectedPerson.religion }}</dd></div>
+              <div v-if="selectedPerson.deathCause"><dt>{{ t('people.deathCause') }}</dt><dd>{{ selectedPerson.deathCause }}</dd></div>
+              <div v-if="selectedPerson.languages.length"><dt>{{ t('people.languages') }}</dt><dd>{{ selectedPerson.languages.join(', ') }}</dd></div>
+              <div v-if="selectedPerson.tags.length"><dt>{{ t('people.tags') }}</dt><dd>{{ selectedPerson.tags.join(', ') }}</dd></div>
+              <div v-if="selectedPerson.sourceIds.length"><dt>{{ t('people.sourcesAndCitations') }}</dt><dd>{{ selectedPerson.sourceIds.map(id => sources.find(source => source.id === id)?.title || id).join(', ') }}</dd></div>
+              <template v-for="[key, value] in Object.entries(selectedPerson.customFields)" :key="key">
+                <div v-if="value != null"><dt>{{ personFields.find(field => field.key === key)?.name || key }}</dt><dd>{{ displayDetailValue(value) }}</dd></div>
+              </template>
+            </dl>
             <p v-if="selectedPerson.biography" class="bio">{{ selectedPerson.biography }}</p>
 
             <section class="detail-section">
@@ -834,7 +948,7 @@ onBeforeUnmount(() => Object.values(mediaUrls.value).forEach(url => URL.revokeOb
 
         <form v-if="panel === 'person'" class="editor-form" @submit.prevent="savePersonDraft">
           <fieldset><legend>{{ t('people.title') }}</legend><div class="form-grid">
-            <label>{{ t('people.givenName') }}<input v-model="personDraft.givenName" autocomplete="given-name" required></label>
+            <label><span>{{ t('people.givenName') }} <span class="required-marker" aria-hidden="true">*</span></span><input v-model="personDraft.givenName" autocomplete="given-name" required></label>
             <label>{{ t('people.middleName') }}<input v-model="personDraft.middleName"></label>
             <label>{{ t('people.familyName') }}<input v-model="personDraft.familyName" autocomplete="family-name"></label>
             <label>{{ t('people.gender') }}<select v-model="personDraft.gender"><option value="">{{ t('people.notSpecified') }}</option><option v-if="personDraft.gender && !genderOptions.includes(personDraft.gender)" :value="personDraft.gender">{{ personDraft.gender }}</option><option v-for="gender in genderOptions" :key="gender" :value="gender">{{ t(`people.gender_${gender}`) }}</option></select></label>
@@ -864,10 +978,10 @@ onBeforeUnmount(() => Object.values(mediaUrls.value).forEach(url => URL.revokeOb
         </form>
 
         <form v-else-if="panel === 'relationship'" class="editor-form" @submit.prevent="saveRelationshipDraft">
-          <label>{{ t('relationships.source') }}<select v-model="relationshipDraft.sourcePersonId" required><option v-for="person in people" :key="person.id" :value="person.id">{{ displayName(person) }}</option></select></label>
-          <label>{{ t('relationships.target') }}<select v-model="relationshipDraft.targetPersonId" required><option v-for="person in people.filter(item => item.id !== relationshipDraft.sourcePersonId)" :key="person.id" :value="person.id">{{ displayName(person) }}</option></select></label>
+          <label><span>{{ t('relationships.source') }} <span class="required-marker" aria-hidden="true">*</span></span><select v-model="relationshipDraft.sourcePersonId" required><option v-for="person in people" :key="person.id" :value="person.id">{{ displayName(person) }}</option></select></label>
+          <label><span>{{ t('relationships.target') }} <span class="required-marker" aria-hidden="true">*</span></span><select v-model="relationshipDraft.targetPersonId" required><option v-for="person in people.filter(item => item.id !== relationshipDraft.sourcePersonId)" :key="person.id" :value="person.id">{{ displayName(person) }}</option></select></label>
           <label>{{ t('relationships.type') }}<select v-model="relationshipDraft.relationshipType"><option v-for="type in relationshipTypes" :key="type" :value="type">{{ t(`relationships.${type}`) }}</option></select></label>
-          <label v-if="relationshipDraft.relationshipType === 'custom'">{{ t('relationships.customType') }}<input v-model="relationshipDraft.customType" pattern="[a-z][a-z0-9_]*" required></label>
+          <label v-if="relationshipDraft.relationshipType === 'custom'"><span>{{ t('relationships.customType') }} <span class="required-marker" aria-hidden="true">*</span></span><input v-model="relationshipDraft.customType" pattern="[a-z][a-z0-9_]*" required></label>
           <div class="form-grid"><label>{{ t('relationships.startDate') }}<input v-model="relationshipDraft.startDate" type="text" :placeholder="t('common.dateHint')"></label><label>{{ t('relationships.endDate') }}<input v-model="relationshipDraft.endDate" type="text" :placeholder="t('common.dateHint')"></label></div>
           <label>{{ t('relationships.notes') }}<textarea v-model="relationshipDraft.notes" rows="3" /></label>
           <label>{{ t('relationships.citations') }}<select v-model="relationshipDraft.sourceIds" multiple size="3"><option v-for="source in sources" :key="source.id" :value="source.id">{{ source.title }}</option></select></label>
@@ -876,9 +990,9 @@ onBeforeUnmount(() => Object.values(mediaUrls.value).forEach(url => URL.revokeOb
         </form>
 
         <form v-else-if="panel === 'event'" class="editor-form" @submit.prevent="saveEventDraft">
-          <label>{{ t('events.titleField') }}<input v-model="eventDraft.title" required></label>
+          <label><span>{{ t('events.titleField') }} <span class="required-marker" aria-hidden="true">*</span></span><input v-model="eventDraft.title" required></label>
           <label>{{ t('events.type') }}<select v-model="eventDraft.type"><option v-for="type in eventTypeLabels" :key="type" :value="type">{{ eventTypeLabel(type) }}</option></select></label>
-          <label v-if="eventDraft.type === 'custom'">{{ t('events.customType') }}<input v-model="eventDraft.customType" pattern="[a-z][a-z0-9_]*" required></label>
+          <label v-if="eventDraft.type === 'custom'"><span>{{ t('events.customType') }} <span class="required-marker" aria-hidden="true">*</span></span><input v-model="eventDraft.customType" pattern="[a-z][a-z0-9_]*" required></label>
           <div class="form-grid"><label>{{ t('events.date') }}<input v-model="eventDraft.date" type="text" :placeholder="t('common.dateHint')"></label><label>{{ t('events.place') }}<input v-model="eventDraft.place"></label></div>
           <label>{{ t('events.participants') }}<select v-model="eventDraft.personIds" multiple size="5"><option v-for="person in people" :key="person.id" :value="person.id">{{ displayName(person) }}</option></select></label>
           <label>{{ t('events.description') }}<textarea v-model="eventDraft.description" rows="3" /></label>
@@ -888,13 +1002,13 @@ onBeforeUnmount(() => Object.values(mediaUrls.value).forEach(url => URL.revokeOb
         </form>
 
         <form v-else-if="panel === 'source'" class="editor-form" @submit.prevent="saveSourceDraft">
-          <label>{{ t('sources.titleField') }}<input v-model="sourceDraft.title" required></label><div class="form-grid"><label>{{ t('sources.author') }}<input v-model="sourceDraft.author"></label><label>{{ t('sources.publication') }}<input v-model="sourceDraft.publication"></label></div>
+          <label><span>{{ t('sources.titleField') }} <span class="required-marker" aria-hidden="true">*</span></span><input v-model="sourceDraft.title" required></label><div class="form-grid"><label>{{ t('sources.author') }}<input v-model="sourceDraft.author"></label><label>{{ t('sources.publication') }}<input v-model="sourceDraft.publication"></label></div>
           <label>{{ t('sources.url') }}<input v-model="sourceDraft.url" type="url"></label><label>{{ t('sources.reference') }}<input v-model="sourceDraft.archiveReference"></label><label>{{ t('sources.notes') }}<textarea v-model="sourceDraft.notes" rows="3" /></label>
           <div class="modal-actions"><button type="button" @click="panel = null">{{ t('actions.cancel') }}</button><button class="primary" type="submit">{{ t('actions.save') }}</button></div>
         </form>
 
         <form v-else class="editor-form" @submit.prevent="saveFieldDraft">
-          <label>{{ t('custom.name') }}<input v-model="fieldDraft.name" required></label><label>{{ t('custom.key') }}<input v-model="fieldDraft.key" pattern="[a-z][a-z0-9_]*" required></label>
+          <label><span>{{ t('custom.name') }} <span class="required-marker" aria-hidden="true">*</span></span><input v-model="fieldDraft.name" required></label><label><span>{{ t('custom.key') }} <span class="required-marker" aria-hidden="true">*</span></span><input v-model="fieldDraft.key" pattern="[a-z][a-z0-9_]*" required></label>
           <div class="form-grid"><label>{{ t('custom.target') }}<select v-model="fieldDraft.target"><option value="person">{{ t('people.title') }}</option><option value="relationship">{{ t('relationships.title') }}</option><option value="event">{{ t('events.title') }}</option><option value="media">{{ t('media.title') }}</option></select></label>
             <label>{{ t('custom.type') }}<select v-model="fieldDraft.type"><option v-for="type in ['text', 'long_text', 'number', 'date', 'boolean', 'choice', 'multi_choice', 'url']" :key="type" :value="type">{{ t(`custom.${type}`) }}</option></select></label></div>
           <label v-if="fieldDraft.type === 'choice' || fieldDraft.type === 'multi_choice'">{{ t('custom.choices') }}<input v-model="fieldDraft.options"></label><label>{{ t('custom.description') }}<input v-model="fieldDraft.description"></label>
@@ -927,4 +1041,11 @@ onBeforeUnmount(() => Object.values(mediaUrls.value).forEach(url => URL.revokeOb
 .empty-state { width: min(480px, calc(100% - 2rem)); margin: auto; padding: 2rem; }.setup-state { border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface); }.setup-state h1 { color: var(--color-text-bright); font-size: var(--font-size-display-section-sm); font-weight: var(--font-weight-medium); letter-spacing: var(--letter-spacing-heading); }.tree-create, .editor-form { display: flex; flex-direction: column; gap: .85rem; }.tree-create label, .editor-form label { display: flex; flex-direction: column; gap: .35rem; color: var(--color-text); font-size: var(--font-size-ui); }.tree-create label:has(:required), .editor-form label:has(:required) { position: relative; padding-left: .7rem; }.tree-create label:has(:required)::before, .editor-form label:has(:required)::before { position: absolute; left: 0; color: var(--color-accent); font-weight: var(--font-weight-semibold); content: "*"; }.tree-create input, .tree-create textarea, .editor-form input:not([type="checkbox"]), .editor-form select, .editor-form textarea { width: 100%; }.tag-field { display: flex; flex-direction: column; gap: .35rem; color: var(--color-text); font-size: var(--font-size-ui); }.notice { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin: .6rem 1rem; padding: .65rem .85rem; border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-text); font-size: var(--font-size-ui); }.notice.error { border-color: var(--color-accent-glow-55); }.modal-backdrop { position: fixed; z-index: calc(var(--z-header) + 1); inset: 0; display: grid; place-items: center; padding: 1rem; background: var(--color-overlay-header); backdrop-filter: blur(8px); }.editor-modal, .confirm-modal { width: min(680px, 100%); max-height: min(90vh, 900px); padding: 1.25rem; overflow: auto; border: 1px solid var(--color-border-strong); border-radius: var(--radius-frame); background: var(--color-surface); }.modal-heading { justify-content: space-between; margin-bottom: 1rem; padding-bottom: .7rem; border-bottom: 1px solid var(--color-border); }.modal-heading h2 { margin: 0; color: var(--color-text-bright); font-size: var(--font-size-subtitle); font-weight: var(--font-weight-medium); }.modal-actions { justify-content: flex-end; margin-top: .5rem; padding-top: .5rem; }.editor-form fieldset { padding: .85rem; border: 1px solid var(--color-border); border-radius: var(--radius-md); }.editor-form legend { padding-inline: .35rem; color: var(--color-text-muted); font-size: var(--font-size-ui); }.form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }.editor-form details { padding: .8rem 0; border-top: 1px solid var(--color-border); }.editor-form summary { margin-bottom: .6rem; color: var(--color-text-heading-soft); font-size: var(--font-size-ui); cursor: pointer; }.editor-form details label { margin-bottom: .65rem; }.editor-form label:has(> input[type="checkbox"]) { flex-direction: row; align-items: center; padding: .35rem 0; }.editor-form input[type="checkbox"], .relationship-filters input { width: 16px; min-width: 16px; height: 16px; min-height: 16px; accent-color: var(--color-accent); }.existing-fields { margin-top: 1rem; padding-top: .75rem; border-top: 1px solid var(--color-border); }.existing-fields h3 { color: var(--color-text-heading-soft); font-size: var(--font-size-ui); font-weight: var(--font-weight-medium); }
 @media (max-width: 1100px) { .workspace-grid { grid-template-columns: 200px minmax(0, 1fr); }.details-panel { display: grid; grid-column: 1 / -1; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 1rem; border-top: 1px solid var(--color-border); border-left: 0; }.detail-heading { grid-column: 1 / -1; }.detail-section { align-self: start; }.statusbar { flex-wrap: wrap; } }
 @media (max-width: 700px) { .topbar { flex-wrap: wrap; padding: .65rem var(--gutter-mobile); }.top-actions { width: 100%; justify-content: flex-end; }.toolbar { align-items: flex-start; padding: .65rem var(--gutter-mobile); }.tree-controls { width: 100%; }.tree-controls select { flex: 1; max-width: none; }.action-group { width: 100%; gap: .4rem; }.action-group button { flex: 1 1 auto; }.workspace-grid { display: flex; min-height: 0; flex-direction: column; overflow: auto; }.people-rail { max-height: 240px; flex: 0 0 auto; border-right: 0; border-bottom: 1px solid var(--color-border); }.visualization { min-height: 0; flex: 0 0 auto; }.details-panel { display: block; flex: 0 0 auto; border-top: 1px solid var(--color-border); border-left: 0; overflow: visible; }.graph-frame { min-height: 420px; flex: 0 0 auto; }.timeline-view { padding: 1rem var(--gutter-mobile); }.timeline-event { grid-template-columns: 76px 14px minmax(0, 1fr); gap: .55rem; }.form-grid { grid-template-columns: 1fr; }.backup-reminder { width: 100%; margin-left: 0; } }
+.person-facts { display: grid; gap: .45rem; margin: .75rem 0; }
+.person-facts > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); gap: .65rem; }
+.person-facts dt { color: var(--color-text-muted); font-size: var(--font-size-caption); }
+.person-facts dd { min-width: 0; margin: 0; color: var(--color-text); font-size: var(--font-size-ui); overflow-wrap: anywhere; white-space: pre-wrap; }
+.tree-create label:has(:required)::before, .tree-create label:has(:required)::after, .editor-form label:has(:required)::before, .editor-form label:has(:required)::after { content: none; }
+.tree-create label:has(:required), .editor-form label:has(:required) { padding-left: 0; }
+.required-marker { color: var(--color-accent); font-weight: var(--font-weight-semibold); }
 </style>

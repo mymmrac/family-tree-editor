@@ -13,7 +13,7 @@ function setBoolean(key: string, event: Event): void {
   <fieldset v-if="fields.length" class="custom-fields">
     <legend>{{ title }}</legend>
     <label v-for="field in fields" :key="field.id">
-      <span class="custom-field-label">{{ field.name }}<span v-if="field.required" class="required-marker" aria-hidden="true">*</span></span>
+      <span class="custom-field-label"><span>{{ field.name }}</span><span v-if="field.required" class="required-marker" aria-hidden="true">*</span></span>
       <textarea v-if="field.type === 'long_text'" v-model="values[field.key]" rows="3" :required="field.required" />
       <input v-else-if="field.type === 'number'" v-model.number="values[field.key]" type="number" :required="field.required">
       <input v-else-if="field.type === 'date'" v-model="values[field.key]" type="date" :required="field.required">

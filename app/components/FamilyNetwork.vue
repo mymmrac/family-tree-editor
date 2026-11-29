@@ -141,7 +141,7 @@ function createRelationship(connection: Connection): void {
 <style scoped>
 .graph-frame { position: relative; min-height: 480px; flex: 1; background: var(--color-bg); --vf-node-bg: var(--color-surface); --vf-node-text: var(--color-text); --vf-node-color: var(--color-border-strong); --vf-connection-path: var(--color-border-strong); --vf-handle: var(--color-accent); --vf-box-shadow: var(--color-accent-glow-12); }
 :deep(.vue-flow) { background: var(--color-bg); }
-:deep(.vue-flow__node) { min-width: 140px; padding: .7rem 1rem; border: 1px solid var(--color-border-strong); border-radius: var(--radius-lg); background: var(--color-surface); color: var(--color-text); text-align: center; box-shadow: var(--color-inset-highlight) 1px 1px 0 0 inset; transition: border-color var(--transition-fast), background var(--transition-fast); }
+:deep(.vue-flow__node) { min-width: 140px; padding: .7rem 1rem; border: 1px solid var(--color-border-strong); border-radius: var(--radius-lg); background: var(--color-surface); color: var(--color-text); text-align: center; white-space: pre-line; box-shadow: var(--color-inset-highlight) 1px 1px 0 0 inset; transition: border-color var(--transition-fast), background var(--transition-fast); }
 :deep(.vue-flow__node.selected) { border-color: var(--color-accent); background: var(--color-surface-elevated); }
 :deep(.vue-flow__node.selectable:hover) { box-shadow: var(--color-inset-highlight) 1px 1px 0 0 inset; }
 :deep(.vue-flow__handle) { border-color: var(--color-surface); }
