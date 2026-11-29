@@ -162,6 +162,7 @@ function createRelationship(connection: Connection): void {
       :edges="graph.edges"
       connection-mode="loose"
       :nodes-draggable="layout === 'network'"
+      :edges-focusable="true"
       fit-view-on-init
       @connect="createRelationship"
       @node-drag-stop="saveNodePosition"
@@ -206,8 +207,11 @@ function createRelationship(connection: Connection): void {
 :deep(.vue-flow__handle) { border-color: var(--color-surface); }
 :deep(.vue-flow__node:not(.selected) .vue-flow__handle) { opacity: 0; pointer-events: none; }
 :deep(.vue-flow__node:not(.selected):hover .vue-flow__handle), :deep(.vue-flow__node.selected .vue-flow__handle) { opacity: 1; pointer-events: auto; }
-:deep(.vue-flow__edge-path) { stroke: var(--color-border-strong); }
-:deep(.vue-flow__edge.updating .vue-flow__edge-path) { stroke: var(--color-accent); }
+:deep(.vue-flow__edge-path) { transition: stroke-width var(--transition-fast); }
+:deep(.vue-flow__edge:hover .vue-flow__edge-path), :deep(.vue-flow__edge.selected .vue-flow__edge-path), :deep(.vue-flow__edge:focus-visible .vue-flow__edge-path) { stroke-width: 3; }
+:deep(.vue-flow__edge-text), :deep(.vue-flow__edge-textbg) { opacity: 0; transition: opacity var(--transition-fast); }
+:deep(.vue-flow__edge:hover .vue-flow__edge-text), :deep(.vue-flow__edge.selected .vue-flow__edge-text), :deep(.vue-flow__edge:focus-visible .vue-flow__edge-text), :deep(.vue-flow__edge:hover .vue-flow__edge-textbg), :deep(.vue-flow__edge.selected .vue-flow__edge-textbg), :deep(.vue-flow__edge:focus-visible .vue-flow__edge-textbg) { opacity: 1; }
+:deep(.vue-flow__edge.updating .vue-flow__edge-path) { stroke: var(--color-accent) !important; }
 :deep(.vue-flow__nodesselection-rect), :deep(.vue-flow__selection) { border: 1px dotted var(--color-accent-glow-55); background: var(--color-accent-glow-06); }
 :deep(.vue-flow__edge-text) { fill: var(--color-text-muted); font-family: var(--font-sans); font-size: 12px; }
 :deep(.vue-flow__edge-textbg) { fill: var(--color-bg); }
@@ -224,8 +228,8 @@ function createRelationship(connection: Connection): void {
 .relationship-filters select { min-height: 30px; padding: .2rem .4rem; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-bg); color: var(--color-text); }
 .graph-actions { position: absolute; z-index: 4; top: 72px; right: 12px; }
 .graph-actions button { min-height: 32px; padding: .3rem .6rem; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-text); font-size: var(--font-size-caption); }
-.direction-legend { position: absolute; z-index: 4; top: 12px; right: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .7rem; max-width: 260px; padding: .55rem .7rem; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-text-muted); font-size: var(--font-size-caption); }
-.direction-legend > span:first-child { color: var(--color-text-heading-soft); font-weight: var(--font-weight-medium); }
+.direction-legend { position: absolute; z-index: 4; top: 12px; right: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .7rem; max-width: 220px; padding: .55rem .7rem; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-text-muted); font-size: var(--font-size-caption); }
+.direction-legend > span:first-child { color: var(--color-text-heading-soft); font-weight: var(--font-weight-medium); flex-basis: 100%; }
 .direction-legend strong { margin-right: .25rem; color: var(--color-accent); font-size: var(--font-size-ui); }
 .graph-context-menu { --context-menu-x: 0px; --context-menu-y: 0px; position: absolute; z-index: 6; top: var(--context-menu-y); left: var(--context-menu-x); min-width: 180px; padding: .3rem; border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); background: var(--color-surface-elevated); }
 .graph-context-menu button { width: 100%; min-height: 36px; border: 0; border-radius: var(--radius-sm); background: transparent; text-align: left; }

@@ -48,10 +48,40 @@ describe('Vue Flow presentation adapter', () => {
     ])
     expect(visibleGraph.edges[0]).not.toHaveProperty('markerStart')
     expect(visibleGraph.edges[0]).not.toHaveProperty('markerEnd')
-    expect(visibleGraph.edges[1].markerEnd).toEqual({ type: MarkerType.ArrowClosed, color: 'var(--color-accent)' })
+    expect(visibleGraph.edges[0].style?.stroke).not.toBe(visibleGraph.edges[1].style?.stroke)
+    expect(visibleGraph.edges[1].markerEnd).toEqual({
+      type: MarkerType.ArrowClosed,
+      color: visibleGraph.edges[1].style?.stroke
+    })
+    const reorderedGraph = toFamilyGraph(people, [parentRelationship, relationship])
+    expect(reorderedGraph.edges.find(edge => edge.id === parentRelationship.id)?.style?.stroke)
+      .toBe(visibleGraph.edges[1].style?.stroke)
     expect(hiddenGraph.edges).toHaveLength(0)
     expect(hiddenGraph.nodes.map(node => node.class)).toEqual(['filtered-out', 'filtered-out'])
     expect(relationship).toMatchObject({ sourcePersonId: personOneId, targetPersonId: personTwoId, relationshipType: 'partner' })
+  })
+
+  it('uses clearly distinct colors for spouse, biological parent, and sibling relationships', () => {
+    const relationshipTypes = ['spouse', 'biological_parent', 'sibling']
+    const relationships = relationshipTypes.map((relationshipType, index) => relationshipSchema.parse({
+      id: `30000000-0000-4000-8000-${String(index + 40).padStart(12, '0')}`,
+      treeId,
+      relationshipType,
+      sourcePersonId: personOneId,
+      targetPersonId: personTwoId,
+      ...metadata()
+    }))
+    const graph = toFamilyGraph(graphRecords().people.slice(0, 2), relationships)
+    const colorsByType = new Map(relationships.map(relationship => [
+      relationship.relationshipType,
+      graph.edges.find(edge => edge.id === relationship.id)?.style?.stroke
+    ]))
+
+    expect(colorsByType).toEqual(new Map([
+      ['spouse', '#f472b6'],
+      ['biological_parent', '#38bdf8'],
+      ['sibling', '#fbbf24']
+    ]))
   })
 
   it('expands a focus by the requested number of visible relationship hops', () => {
@@ -118,6 +148,41 @@ describe('Vue Flow presentation adapter', () => {
       sourceHandle: 'right',
       targetHandle: 'left'
     })
+  })
+
+  it('groups recorded spouse pairs and gives same-generation relationships separate edge lanes', () => {
+    const siblingIds = ['30000000-0000-4000-8000-000000000020', '30000000-0000-4000-8000-000000000021', '30000000-0000-4000-8000-000000000022']
+    const spouseIds = ['30000000-0000-4000-8000-000000000023', '30000000-0000-4000-8000-000000000024', '30000000-0000-4000-8000-000000000025']
+    const people = [
+      ...siblingIds.map((id, index) => personSchema.parse({ id, treeId, givenName: `Sibling ${index}`, ...metadata() })),
+      ...spouseIds.map((id, index) => personSchema.parse({ id, treeId, givenName: `Spouse ${index}`, ...metadata() }))
+    ]
+    const relationships = [
+      ['sibling', siblingIds[0], siblingIds[1]],
+      ['sibling', siblingIds[1], siblingIds[2]],
+      ['spouse', siblingIds[0], spouseIds[0]],
+      ['spouse', siblingIds[1], spouseIds[1]],
+      ['spouse', siblingIds[2], spouseIds[2]]
+    ].map(([relationshipType, sourcePersonId, targetPersonId], index) => relationshipSchema.parse({
+      id: `30000000-0000-4000-8000-${String(index + 30).padStart(12, '0')}`,
+      treeId,
+      relationshipType,
+      sourcePersonId,
+      targetPersonId,
+      ...metadata()
+    }))
+    const graph = toFamilyGraph(people, relationships, [], undefined, undefined, '', {}, true, 0, 'family-tree')
+    const positions = new Map(graph.nodes.map(node => [node.id, node.position]))
+    const spouseEdges = relationships.filter(relationship => relationship.relationshipType === 'spouse')
+
+    for (const relationship of spouseEdges) {
+      const sourceY = positions.get(relationship.sourcePersonId)!.y
+      const targetY = positions.get(relationship.targetPersonId)!.y
+      expect(Math.abs(sourceY - targetY)).toBe(120)
+    }
+    expect(new Set(spouseEdges.map(relationship => graph.edges.find(edge => edge.id === relationship.id)?.style?.stroke)).size).toBe(1)
+    expect(new Set(graph.edges.map(edge => `${edge.sourceHandle}:${edge.pathOptions?.offset}`)).size).toBe(relationships.length)
+    expect(graph.edges.every(edge => edge.sourceHandle === edge.targetHandle)).toBe(true)
   })
 
   it('places people without visible relationships in a separate column', () => {

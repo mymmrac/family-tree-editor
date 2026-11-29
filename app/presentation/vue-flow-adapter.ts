@@ -16,6 +16,43 @@ export const relationshipStyles: Record<string, { directed: boolean; style?: Rec
   custom: { directed: true }
 }
 
+const relationshipTypeColors: Record<string, string> = {
+  biological_parent: '#38bdf8',
+  adoptive_parent: '#a78bfa',
+  foster_parent: '#4ade80',
+  step_parent: '#fb923c',
+  guardian: '#2dd4bf',
+  sibling: '#fbbf24',
+  half_sibling: '#f87171',
+  step_sibling: '#a3e635',
+  spouse: '#f472b6',
+  former_spouse: '#e879f9',
+  partner: '#818cf8',
+  custom: '#e5e7eb'
+}
+
+function relationshipEdgeColors(relationships: Relationship[]): Map<string, string> {
+  const colors = new Map<string, string>()
+
+  for (const relationship of relationships) {
+    const relationshipTypeColor = relationshipTypeColors[relationship.relationshipType]
+    if (relationshipTypeColor) {
+      colors.set(relationship.id, relationshipTypeColor)
+      continue
+    }
+
+    let hash = 2166136261
+    for (const character of relationship.relationshipType) {
+      hash = Math.imul(hash ^ character.charCodeAt(0), 16777619)
+    }
+
+    const hue = ((hash >>> 0) / 0x100000000) * 360
+    colors.set(relationship.id, `hsl(${hue} 72% 62%)`)
+  }
+
+  return colors
+}
+
 export function peopleWithinRelationshipHops(
   people: Person[], relationships: Relationship[], focusPersonId: string, hops: number, hiddenTypes: string[] = []
 ): Person[] {
@@ -221,12 +258,62 @@ function familyTreePositions(people: Person[], relationships: Relationship[]): M
   const generationRows = new Map<number, number>()
   const positions = new Map<string, XYPosition>()
   const relatedPeople = new Set(relationships.flatMap(relationship => [relationship.sourcePersonId, relationship.targetPersonId]))
+  const peopleById = new Map(people.map(person => [person.id, person]))
+  const peopleByGroup = new Map<string, Person[]>()
+  for (const person of people) {
+    const group = findRoot(person.id)
+    const groupPeople = peopleByGroup.get(group) || []
+    groupPeople.push(person)
+    peopleByGroup.set(group, groupPeople)
+  }
+
+  const relationshipOrder = new Map<string, { personId: string; priority: number; index: number }[]>()
+  relationships.forEach((relationship, index) => {
+    if (relationshipStyles[relationship.relationshipType]?.directed !== false) return
+
+    const priority = ['spouse', 'former_spouse', 'partner'].includes(relationship.relationshipType) ? 0 : 1
+    relationshipOrder.set(relationship.sourcePersonId, [
+      ...(relationshipOrder.get(relationship.sourcePersonId) || []),
+      { personId: relationship.targetPersonId, priority, index }
+    ])
+    relationshipOrder.set(relationship.targetPersonId, [
+      ...(relationshipOrder.get(relationship.targetPersonId) || []),
+      { personId: relationship.sourcePersonId, priority, index }
+    ])
+  })
+
+  const orderedPeople: Person[] = []
+  for (const group of groups) {
+    const groupPeople = peopleByGroup.get(group) || []
+    const groupIds = new Set(groupPeople.map(person => person.id))
+    const visited = new Set<string>()
+
+    for (const person of groupPeople) {
+      if (visited.has(person.id)) continue
+
+      const stack = [person.id]
+      while (stack.length) {
+        const personId = stack.pop()!
+        if (visited.has(personId)) continue
+
+        visited.add(personId)
+        orderedPeople.push(peopleById.get(personId)!)
+        const relatedPeople = (relationshipOrder.get(personId) || [])
+          .filter(relationship => groupIds.has(relationship.personId) && !visited.has(relationship.personId))
+          .sort((first, second) => first.priority - second.priority || first.index - second.index)
+        for (let index = relatedPeople.length - 1; index >= 0; index--) {
+          stack.push(relatedPeople[index].personId)
+        }
+      }
+    }
+  }
+
   const rightmostGeneration = Math.max(0, ...people
     .filter(person => relatedPeople.has(person.id))
     .map(person => generations.get(findRoot(person.id)) || 0))
   const isolatedColumn = relatedPeople.size ? rightmostGeneration + 1 : 0
 
-  for (const person of people) {
+  for (const person of orderedPeople) {
     const generation = relatedPeople.has(person.id) ? generations.get(findRoot(person.id)) || 0 : isolatedColumn
     const row = generationRows.get(generation) || 0
     positions.set(person.id, { x: generation * 300, y: row * 120 })
@@ -327,6 +414,30 @@ function chooseEdgeHandles(
   }]))
 }
 
+function familyTreeEdgeRoutes(
+  relationships: Relationship[], positions: Map<string, XYPosition>
+): Map<string, { sourceHandle: HandleSide; targetHandle: HandleSide; offset: number }> {
+  const generationLanes = new Map<number, number>()
+  const routes = new Map<string, { sourceHandle: HandleSide; targetHandle: HandleSide; offset: number }>()
+
+  for (const relationship of relationships) {
+    const sourcePosition = positions.get(relationship.sourcePersonId)
+    const targetPosition = positions.get(relationship.targetPersonId)
+    if (!sourcePosition || !targetPosition || sourcePosition.x !== targetPosition.x) continue
+
+    const lane = generationLanes.get(sourcePosition.x) || 0
+    generationLanes.set(sourcePosition.x, lane + 1)
+    const side: HandleSide = lane % 2 === 0 ? 'right' : 'left'
+    routes.set(relationship.id, {
+      sourceHandle: side,
+      targetHandle: side,
+      offset: 24 + Math.floor(lane / 2) * 18
+    })
+  }
+
+  return routes
+}
+
 export function toFamilyGraph(
   people: Person[],
   relationships: Relationship[],
@@ -351,6 +462,8 @@ export function toFamilyGraph(
     ? familyTreePositions(visiblePeople, visibleRelationships)
     : layoutPositions(visiblePeople, visibleRelationships, positions, layoutSeed)
   const edgeHandles = chooseEdgeHandles(visibleRelationships, positionsById)
+  const familyTreeRoutes = layout === 'family-tree' ? familyTreeEdgeRoutes(visibleRelationships, positionsById) : new Map()
+  const edgeColors = relationshipEdgeColors(relationships)
   const peopleWithFilteredRelationships = new Set(relationships
     .filter(relationship => hiddenTypes.includes(relationship.relationshipType))
     .flatMap(relationship => [relationship.sourcePersonId, relationship.targetPersonId]))
@@ -366,19 +479,28 @@ export function toFamilyGraph(
   }))
   const edges: Edge[] = visibleRelationships
     .filter(relationship => visibleIds.has(relationship.sourcePersonId) && visibleIds.has(relationship.targetPersonId))
-    .map(relationship => ({
-      id: relationship.id,
-      source: relationship.sourcePersonId,
-      target: relationship.targetPersonId,
-      ...edgeHandles.get(relationship.id),
-      label: relationshipLabel(relationship.relationshipType),
-      type: 'smoothstep',
-      animated: false,
-      style: relationshipStyles[relationship.relationshipType]?.style,
-      ...(relationshipStyles[relationship.relationshipType]?.directed === false
-        ? {}
-        : { markerEnd: { type: MarkerType.ArrowClosed, color: 'var(--color-accent)' } })
-    }))
+    .map(relationship => {
+      const familyTreeRoute = familyTreeRoutes.get(relationship.id)
+      const edgeColor = edgeColors.get(relationship.id)!
+      return {
+        id: relationship.id,
+        source: relationship.sourcePersonId,
+        target: relationship.targetPersonId,
+        ...edgeHandles.get(relationship.id),
+        ...(familyTreeRoute ? {
+          sourceHandle: familyTreeRoute.sourceHandle,
+          targetHandle: familyTreeRoute.targetHandle,
+          pathOptions: { offset: familyTreeRoute.offset }
+        } : {}),
+        label: relationshipLabel(relationship.relationshipType),
+        type: 'smoothstep',
+        animated: false,
+        style: { ...relationshipStyles[relationship.relationshipType]?.style, stroke: edgeColor },
+        ...(relationshipStyles[relationship.relationshipType]?.directed === false
+          ? {}
+          : { markerEnd: { type: MarkerType.ArrowClosed, color: edgeColor } })
+      }
+    })
 
   return { nodes, edges }
 }

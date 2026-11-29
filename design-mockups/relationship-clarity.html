@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Relationship clarity · family tree mockups</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #000000;
+      --surface: rgb(16, 16, 16);
+      --raised: oklch(0.21 0 23.7884);
+      --text: oklch(0.9 0 23.7884);
+      --muted: oklch(0.65 0 23.7884);
+      --bright: rgb(255, 255, 255);
+      --accent: oklch(0.85 0.18 250.132);
+      --border: oklab(0.999994 0.0000455678 0.0000200868 / 0.1);
+      --strong-border: oklch(0.3 0 23.7884);
+      --hover: oklab(0.999994 0.0000455678 0.0000200868 / 0.08);
+      --inset: oklab(1 0 0 / 0.08);
+      --sans: Inter, system-ui, -apple-system, sans-serif;
+      --ui: 14px;
+      --caption: 12px;
+      --medium: 500;
+      --semibold: 600;
+      --radius: 12px;
+      --radius-lg: 16px;
+      --pill: 9999px;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-width: 320px; background: var(--bg); color: var(--text); font: 16px/1.5 var(--sans); }
+    button { min-height: 36px; padding: 6px 13px; border: 1px solid var(--border); border-radius: var(--pill); background: var(--surface); color: var(--text); font: inherit; cursor: pointer; }
+    button:hover { background: var(--hover); }
+    button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .page { width: min(100% - 48px, 1440px); margin: 0 auto; padding: 34px 0 104px; }
+    .heading { display: flex; justify-content: space-between; align-items: flex-end; gap: 20px; margin-bottom: 20px; }
+    h1 { margin: 0; color: var(--bright); font-size: clamp(26px, 3vw, 36px); font-weight: var(--medium); letter-spacing: -.025em; line-height: 1.15; }
+    .heading p { margin: 7px 0 0; color: var(--muted); font-size: var(--ui); }
+    .tree-name { color: var(--muted); font-size: var(--ui); white-space: nowrap; }
+    .tree-name strong { color: var(--text); font-weight: var(--medium); }
+    .frame { overflow: hidden; min-height: 645px; border: 1px solid var(--strong-border); border-radius: var(--radius-lg); background: var(--bg); }
+    .toolbar { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 58px; padding: 10px 16px; border-bottom: 1px solid var(--border); }
+    .toolbar h2 { margin: 0; color: var(--bright); font-size: var(--ui); font-weight: var(--medium); }
+    .toolbar p { margin: 2px 0 0; color: var(--muted); font-size: var(--caption); }
+    .scope { color: var(--muted); font-size: var(--caption); }
+    .stage { min-height: 584px; overflow: auto; background-image: radial-gradient(var(--border) .8px, transparent .8px); background-size: 24px 24px; }
+    .variant { display: none; min-width: 920px; min-height: 584px; padding: 28px 30px 32px; }
+    .variant.current { display: block; }
+    .canvas { position: relative; min-height: 450px; }
+    .generation { position: absolute; top: 0; z-index: 1; color: var(--muted); font-size: var(--caption); }
+    .generation::after { display: block; height: 1px; margin-top: 8px; background: var(--border); content: ""; }
+    .generation.g1 { left: 3%; width: 31%; }
+    .generation.g2 { left: 63%; width: 31%; }
+    .person { position: absolute; z-index: 2; display: flex; align-items: center; gap: 10px; width: 184px; min-height: 62px; padding: 10px 12px; border: 1px solid var(--strong-border); border-radius: var(--radius); background: var(--surface); box-shadow: var(--inset) 1px 1px 0 0 inset; }
+    .person.selected { border-color: var(--accent); background: var(--raised); }
+    .avatar { display: grid; width: 34px; height: 34px; flex: none; place-items: center; border: 1px solid var(--strong-border); border-radius: var(--pill); background: var(--raised); color: var(--text); font-size: var(--caption); }
+    .copy { min-width: 0; }
+    .copy strong, .copy small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .copy strong { color: var(--bright); font-size: var(--ui); font-weight: var(--medium); }
+    .copy small { color: var(--muted); font-size: var(--caption); }
+    .edge-label { position: absolute; z-index: 3; padding: 2px 8px; border: 1px solid var(--strong-border); border-radius: var(--pill); background: var(--bg); color: var(--text); font-size: 11px; line-height: 1.6; white-space: nowrap; }
+    .edge-label.partner::before { content: "↔  "; }
+    .edge-label.sibling::before { content: "···  "; letter-spacing: 1px; }
+    .edge-label.parent::before { content: "↓  "; }
+    svg.lines { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+    .lines path, .lines line { fill: none; stroke: var(--strong-border); stroke-width: 1.7; vector-effect: non-scaling-stroke; }
+    .lines .partner-line { stroke: var(--muted); }
+    .lines .sibling-line { stroke-dasharray: 4 5; }
+    .lines .focus-line { stroke: var(--accent); stroke-width: 2; }
+    .key { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 22px; color: var(--muted); font-size: var(--caption); }
+    .key span { display: inline-flex; align-items: center; gap: 8px; }
+    .key i { display: inline-block; width: 24px; border-top: 1.5px solid var(--muted); }
+    .key i.sibling { border-top-style: dashed; }
+    .key i.parent { position: relative; width: 22px; }
+    .key i.parent::after { position: absolute; right: 0; top: -5px; content: "↓"; color: var(--muted); font-style: normal; }
+    .explanation { max-width: 610px; margin: 22px 0 0; color: var(--muted); font-size: var(--ui); }
+    .explanation strong { color: var(--text); font-weight: var(--medium); }
+    .note { position: absolute; right: 0; bottom: 0; color: var(--muted); font-size: var(--caption); }
+
+    /* A: keep the generation grid; identify relationship types at the edge. */
+    .labels .p-mira { left: 7%; top: 68px; }
+    .labels .p-orest { left: 7%; top: 162px; }
+    .labels .p-niko { left: 7%; top: 282px; }
+    .labels .p-lena { left: 7%; top: 376px; }
+    .labels .p-iva { left: 70%; top: 170px; }
+    .labels .l-partner { left: 29%; top: 126px; }
+    .labels .l-sibling1 { left: 29%; top: 340px; }
+    .labels .l-parent { left: 49%; top: 255px; }
+
+    /* B: group only explicitly recorded same-generation relationships. */
+    .families .generation.g1 { left: 1%; width: 39%; }
+    .families .generation.g2 { left: 64%; width: 31%; }
+    .families .canvas { min-height: 540px; }
+    .family-block { position: absolute; z-index: 2; left: 4%; width: 37%; height: 200px; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); }
+    .partner-group { top: 75px; }
+    .sibling-group { top: 310px; }
+    .family-block > span { color: var(--muted); font-size: var(--caption); }
+    .families .family-block .person { left: 10%; width: 75%; min-width: 0; }
+    .families .partner-group .p-mira, .families .sibling-group .p-niko { top: 42px; }
+    .families .partner-group .p-orest, .families .sibling-group .p-lena { top: 120px; }
+    .families .p-iva { left: 76%; top: 170px; }
+    .families .l-partner { left: 40%; top: 174px; }
+    .families .l-sibling1 { left: 39%; top: 392px; }
+    .families .l-parent { left: 49%; top: 360px; }
+
+    /* D: keep a sibling set together while showing each sibling's partner link. */
+    .sibling-partners { min-width: 1080px; }
+    .sibling-partners .canvas { min-height: 480px; }
+    .sibling-partners .generation.g1 { left: 3%; width: 89%; }
+    .sibling-set { position: absolute; z-index: 2; top: 62px; left: 3%; width: 39%; height: 390px; padding: 14px; border: 1px dashed var(--muted); border-radius: var(--radius-lg); background: var(--surface); }
+    .sibling-set > span { color: var(--muted); font-size: var(--caption); }
+    .sibling-set .person { left: 8%; width: 184px; }
+    .sibling-set .p-ari { top: 42px; }
+    .sibling-set .p-bo { top: 154px; }
+    .sibling-set .p-cora { top: 266px; }
+    .sibling-partners .p-eli { left: 70%; top: 104px; }
+    .sibling-partners .p-farah { left: 70%; top: 216px; }
+    .sibling-partners .p-gus { left: 70%; top: 328px; }
+    .sibling-partners .partner-ari { left: 47%; top: 122px; }
+    .sibling-partners .partner-bo { left: 47%; top: 234px; }
+    .sibling-partners .partner-cora { left: 47%; top: 346px; }
+
+    /* C: select a person to reveal only their direct relationship details. */
+    .inspect-layout { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 26px; min-height: 445px; }
+    .inspect-canvas { position: relative; min-height: 470px; }
+    .inspect-canvas .p-mira { left: 7%; top: 75px; cursor: pointer; }
+    .inspect-canvas .p-orest { left: 7%; top: 180px; cursor: pointer; }
+    .inspect-canvas .p-niko { left: 7%; top: 285px; cursor: pointer; }
+    .inspect-canvas .p-lena { left: 7%; top: 390px; cursor: pointer; }
+    .inspect-canvas .p-iva { left: 66%; top: 170px; cursor: pointer; }
+    .inspect-canvas .generation.g1 { left: 4%; width: 32%; }
+    .inspect-canvas .generation.g2 { left: 65%; width: 31%; }
+    .inspect-canvas .edge-label { opacity: .35; }
+    .inspect-canvas .focus-line { stroke: var(--accent); }
+    .details { align-self: stretch; padding: 18px; border-left: 1px solid var(--border); background: var(--surface); }
+    .details h3 { margin: 0 0 4px; color: var(--bright); font-size: var(--ui); font-weight: var(--medium); }
+    .details > p { margin: 0 0 20px; color: var(--muted); font-size: var(--caption); }
+    .detail-row { padding: 13px 0; border-top: 1px solid var(--border); }
+    .detail-row strong { display: block; color: var(--text); font-size: var(--ui); font-weight: var(--medium); }
+    .detail-row span { display: block; margin-top: 2px; color: var(--muted); font-size: var(--caption); }
+    .inspect-person { cursor: pointer; }
+    .inspect-person:hover { border-color: var(--accent); }
+    .key.bottom { margin-top: 18px; }
+    .switcher { position: fixed; z-index: 5; right: 50%; bottom: 18px; display: flex; align-items: center; gap: 11px; padding: 6px 8px; transform: translateX(50%); border: 1px solid var(--strong-border); border-radius: var(--pill); background: var(--raised); box-shadow: 0 10px 30px var(--bg); }
+    .switcher button { min-width: 36px; padding: 4px 10px; }
+    .switch-label { min-width: 230px; color: var(--bright); font-size: var(--caption); text-align: center; }
+    @media (max-width: 720px) {
+      .page { width: min(100% - 28px, 1440px); padding-top: 22px; }
+      .heading { align-items: flex-start; flex-direction: column; gap: 8px; }
+      .toolbar { align-items: flex-start; flex-direction: column; }
+      .variant { padding-inline: 18px; }
+      .inspect-layout { grid-template-columns: minmax(0, 1fr); }
+      .details { border-top: 1px solid var(--border); border-left: 0; }
+      .switch-label { min-width: 190px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header class="heading">
+      <div><h1>Make relationships easier to read</h1><p>Three static studies for distinguishing partners, siblings, and parent-child links</p></div>
+      <div class="tree-name">Family tree　<strong>Petrenko family</strong></div>
+    </header>
+    <section class="frame" aria-label="Relationship clarity mockups">
+      <div class="toolbar">
+        <div><h2 id="variant-title">A · Relationship labels</h2><p id="variant-subtitle">Keep the current generation layout; make edge types legible.</p></div>
+        <span class="scope">Concept preview · no inferred relationships</span>
+      </div>
+      <div class="stage">
+        <section class="variant labels current" data-variant="labels" aria-label="Relationship labels mockup">
+          <div class="canvas">
+            <div class="generation g1">Same generation</div><div class="generation g2">Next generation</div>
+            <svg class="lines" viewBox="0 0 1080 450" preserveAspectRatio="none" aria-hidden="true">
+              <path class="partner-line" d="M300 99 H320 V193 H300" />
+              <path class="sibling-line" d="M300 313 H320 V407 H300" />
+              <path d="M300 313 H745 V201 H755" />
+            </svg>
+            <article class="person p-mira"><span class="avatar">MP</span><span class="copy"><strong>Mira Petrenko</strong><small>Born 1978</small></span></article>
+            <article class="person p-orest"><span class="avatar">OP</span><span class="copy"><strong>Orest Petrenko</strong><small>Born 1976</small></span></article>
+            <article class="person p-niko"><span class="avatar">NP</span><span class="copy"><strong>Niko Petrenko</strong><small>Born 2003</small></span></article>
+            <article class="person p-lena"><span class="avatar">LP</span><span class="copy"><strong>Lena Petrenko</strong><small>Born 2006</small></span></article>
+            <article class="person p-iva"><span class="avatar">IP</span><span class="copy"><strong>Iva Petrenko</strong><small>Born 2028</small></span></article>
+            <span class="edge-label partner l-partner">Partner</span>
+            <span class="edge-label sibling l-sibling1">Sibling</span>
+            <span class="edge-label parent l-parent">Parent</span>
+            <span class="note">Always-visible labels + line pattern key</span>
+          </div>
+          <div class="key"><span><i></i> Partner · solid connector + ↔</span><span><i class="sibling"></i> Sibling · dashed connector</span><span><i class="parent"></i> Parent · directional connector</span></div>
+          <p class="explanation"><strong>Reading rule:</strong> relationship names stay beside the edge, so spouse/partner and sibling lines remain distinct even when people share a generation.</p>
+        </section>
+
+        <section class="variant families" data-variant="families" aria-label="Explicit partner group mockup">
+          <div class="canvas">
+            <div class="generation g1">Same generation</div><div class="generation g2">Next generation</div>
+            <svg class="lines" viewBox="0 0 1080 450" preserveAspectRatio="none" aria-hidden="true">
+              <path class="partner-line" d="M380 148 H400 V226 H380" />
+              <path class="sibling-line" d="M380 383 H400 V461 H380" />
+              <path d="M380 383 H800 V201 H820" />
+            </svg>
+            <div class="family-block partner-group"><span>Explicit partner relationship</span>
+              <article class="person p-mira"><span class="avatar">MP</span><span class="copy"><strong>Mira Petrenko</strong><small>Born 1978</small></span></article>
+              <article class="person p-orest"><span class="avatar">OP</span><span class="copy"><strong>Orest Petrenko</strong><small>Born 1976</small></span></article>
+            </div>
+            <div class="family-block sibling-group"><span>Explicit sibling relationship</span>
+              <article class="person p-niko"><span class="avatar">NP</span><span class="copy"><strong>Niko Petrenko</strong><small>Born 2003</small></span></article>
+              <article class="person p-lena"><span class="avatar">LP</span><span class="copy"><strong>Lena Petrenko</strong><small>Born 2006</small></span></article>
+            </div>
+            <article class="person p-iva"><span class="avatar">IP</span><span class="copy"><strong>Iva Petrenko</strong><small>Born 2028</small></span></article>
+            <span class="edge-label partner l-partner">Partner</span>
+            <span class="edge-label sibling l-sibling1">Sibling</span>
+            <span class="edge-label parent l-parent">Parent</span>
+            <span class="note">Separate groups reflect explicitly recorded edge types</span>
+          </div>
+          <div class="key"><span><i></i> Recorded partner pair · outlined group</span><span><i class="sibling"></i> Recorded sibling edge</span><span><i class="parent"></i> Recorded parent edge</span></div>
+          <p class="explanation"><strong>Reading rule:</strong> group explicitly linked partner and sibling pairs separately. Iva connects only to Niko through the recorded parent edge; no second parent or household relationship is inferred.</p>
+        </section>
+
+        <section class="variant sibling-partners" data-variant="sibling-partners" aria-label="Three siblings with partners mockup">
+          <div class="canvas">
+            <div class="generation g1">One generation · six distinct people</div>
+            <svg class="lines" viewBox="0 0 1080 480" preserveAspectRatio="none" aria-hidden="true">
+              <line class="partner-line" x1="262" y1="135" x2="756" y2="135" />
+              <line class="partner-line" x1="262" y1="247" x2="756" y2="247" />
+              <line class="partner-line" x1="262" y1="359" x2="756" y2="359" />
+            </svg>
+            <div class="sibling-set">
+              <span>Explicit sibling group · 3 people</span>
+              <article class="person p-ari"><span class="avatar">AR</span><span class="copy"><strong>Ari</strong><small>Sibling</small></span></article>
+              <article class="person p-bo"><span class="avatar">BO</span><span class="copy"><strong>Bo</strong><small>Sibling</small></span></article>
+              <article class="person p-cora"><span class="avatar">CO</span><span class="copy"><strong>Cora</strong><small>Sibling</small></span></article>
+            </div>
+            <article class="person p-eli"><span class="avatar">EL</span><span class="copy"><strong>Eli</strong><small>Partner of Ari</small></span></article>
+            <article class="person p-farah"><span class="avatar">FA</span><span class="copy"><strong>Farah</strong><small>Partner of Bo</small></span></article>
+            <article class="person p-gus"><span class="avatar">GU</span><span class="copy"><strong>Gus</strong><small>Partner of Cora</small></span></article>
+            <span class="edge-label partner partner-ari">Partner</span>
+            <span class="edge-label partner partner-bo">Partner</span>
+            <span class="edge-label partner partner-cora">Partner</span>
+            <span class="note">Each person appears once; partner links identify exact pairs</span>
+          </div>
+          <div class="key"><span><i class="sibling"></i> Dashed group boundary · recorded siblings</span><span><i></i> Solid labeled edge · recorded partner</span></div>
+          <p class="explanation"><strong>Reading rule:</strong> keep the three siblings together as one sibling group, and draw a separate labeled partner edge from each sibling to their own spouse. The overlapping relationship types stay visible without duplicating people or turning each couple into a competing family cluster.</p>
+        </section>
+
+        <section class="variant inspect" data-variant="inspect" aria-label="Selected person inspector mockup">
+          <div class="inspect-layout">
+            <div class="inspect-canvas">
+              <div class="generation g1">Same generation</div><div class="generation g2">Next generation</div>
+              <svg class="lines" viewBox="0 0 760 470" preserveAspectRatio="none" aria-hidden="true">
+                <path class="focus-line" d="M300 106 H320 V211 H300" />
+                <path class="sibling-line" d="M300 316 H320 V421 H300" />
+                <path d="M300 316 H500 V201 H525" />
+              </svg>
+              <article class="person p-mira inspect-person selected" data-person="Mira Petrenko"><span class="avatar">MP</span><span class="copy"><strong>Mira Petrenko</strong><small>Selected person</small></span></article>
+              <article class="person p-orest inspect-person" data-person="Orest Petrenko"><span class="avatar">OP</span><span class="copy"><strong>Orest Petrenko</strong><small>Born 1976</small></span></article>
+              <article class="person p-niko inspect-person" data-person="Niko Petrenko"><span class="avatar">NP</span><span class="copy"><strong>Niko Petrenko</strong><small>Born 2003</small></span></article>
+              <article class="person p-lena inspect-person" data-person="Lena Petrenko"><span class="avatar">LP</span><span class="copy"><strong>Lena Petrenko</strong><small>Born 2006</small></span></article>
+              <article class="person p-iva inspect-person" data-person="Iva Petrenko"><span class="avatar">IP</span><span class="copy"><strong>Iva Petrenko</strong><small>Born 2028</small></span></article>
+            </div>
+            <aside class="details" aria-live="polite">
+              <h3 id="inspector-name">Mira Petrenko</h3><p>Direct recorded relationships</p>
+              <div id="relationship-details">
+                <div class="detail-row"><strong>Partner</strong><span>Orest Petrenko · symmetric</span></div>
+              </div>
+              <p class="explanation">Select a person to inspect only their direct links.</p>
+            </aside>
+          </div>
+          <div class="key bottom"><span><i></i> Partner · symmetric</span><span><i class="sibling"></i> Sibling · symmetric</span><span><i class="parent"></i> Parent · directed</span></div>
+          <p class="explanation"><strong>Reading rule:</strong> use selection to disambiguate dense areas, with relationship type and both endpoints spelled out in a focused inspector.</p>
+        </section>
+      </div>
+    </section>
+  </main>
+  <nav class="switcher" aria-label="Mockup variants">
+    <button id="previous" aria-label="Previous mockup">←</button>
+    <span class="switch-label" id="switch-label">A · Relationship labels</span>
+    <button id="next" aria-label="Next mockup">→</button>
+  </nav>
+  <script>
+    const variants = [
+      { key: 'labels', title: 'A · Relationship labels', subtitle: 'Keep the current generation layout; make edge types legible.' },
+      { key: 'families', title: 'B · Explicit family clusters', subtitle: 'Group people only where recorded partner/parent edges support it.' },
+      { key: 'sibling-partners', title: 'C · Siblings with partners', subtitle: 'Keep a three-sibling group visible while labeling each partner pair.' },
+      { key: 'inspect', title: 'D · Relationship inspector', subtitle: 'Keep the graph calm; inspect exact links by selecting a person.' }
+    ]
+    const requested = new URLSearchParams(location.search).get('variant')
+    let active = Math.max(0, variants.findIndex(variant => variant.key === requested))
+
+    function renderVariant() {
+      const selected = variants[active]
+      document.querySelectorAll('.variant').forEach(section => section.classList.toggle('current', section.dataset.variant === selected.key))
+      document.querySelector('#variant-title').textContent = selected.title
+      document.querySelector('#variant-subtitle').textContent = selected.subtitle
+      document.querySelector('#switch-label').textContent = selected.title
+      const url = new URL(location.href)
+      url.searchParams.set('variant', selected.key)
+      history.replaceState(null, '', url)
+    }
+
+    function cycle(direction) {
+      active = (active + direction + variants.length) % variants.length
+      renderVariant()
+    }
+
+    document.querySelector('#previous').addEventListener('click', () => cycle(-1))
+    document.querySelector('#next').addEventListener('click', () => cycle(1))
+    document.addEventListener('keydown', event => {
+      if (event.target.closest('input, textarea, [contenteditable="true"]')) return
+      if (event.key === 'ArrowLeft') cycle(-1)
+      if (event.key === 'ArrowRight') cycle(1)
+    })
+    const relationshipsByPerson = {
+      'Mira Petrenko': [['Partner', 'Orest Petrenko · symmetric']],
+      'Orest Petrenko': [['Partner', 'Mira Petrenko · symmetric']],
+      'Niko Petrenko': [['Sibling', 'Lena Petrenko · symmetric'], ['Parent of', 'Iva Petrenko · directed']],
+      'Lena Petrenko': [['Sibling', 'Niko Petrenko · symmetric']],
+      'Iva Petrenko': [['Parent', 'Niko Petrenko · directed']]
+    }
+    document.querySelectorAll('.inspect-person').forEach(person => {
+      person.addEventListener('click', () => {
+        document.querySelectorAll('.inspect-person').forEach(node => node.classList.toggle('selected', node === person))
+        document.querySelector('#inspector-name').textContent = person.dataset.person
+        document.querySelector('#relationship-details').innerHTML = relationshipsByPerson[person.dataset.person]
+          .map(([type, endpoint]) => `<div class="detail-row"><strong>${type}</strong><span>${endpoint}</span></div>`)
+          .join('')
+      })
+    })
+    renderVariant()
+  </script>
+</body>
+</html>

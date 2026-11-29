@@ -26,7 +26,8 @@ Each explicitly recorded relationship is represented by an edge.
 - Allow multiple edges between the same two people.
 - Directed relationships (parent, guardian) use arrows.
 - Symmetric relationships (spouse, partner, sibling) do not use arrows.
-- Display relationship type on hover or selection.
+- Use one stable, high-contrast color per relationship type; all instances of the same type share a color. Keep biological parent, spouse, and sibling colors clearly distinct.
+- Display relationship type on hover, keyboard focus, or selection.
 - Use different line styles or icons in addition to colors.
 
 Never infer relationships from other relationships:
