@@ -6,5 +6,7 @@ All domain knowledge is stored in `docs/family-tree-instructions.md`, for ANY ch
 project first review it, make sure it aligns with other parts of the project. Keep this file up to date if fundamental
 part of the project is changed.
 
+For any UI and design related tasks refer to `docs/design-language.md`.
+
 KISS (Keep it simple, stupid) principle is what this project should be about. Always ask yourself if what you are doing
 is needed for archiving the goal.
