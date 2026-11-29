@@ -17,6 +17,7 @@ export default defineNuxtConfig({
   app: {
     head: {
       title: 'Family Tree',
+      link: [{ rel: 'icon', type: 'image/svg+xml', href: '/tree-logo.svg' }],
       meta: [{ name: 'theme-color', content: '#000000' }]
     }
   }
