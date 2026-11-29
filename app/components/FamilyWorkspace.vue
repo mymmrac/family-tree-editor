@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import type { XYPosition } from '@vue-flow/core'
 import type { CustomFieldDefinition, FamilyEvent, FamilyTree, GenealogicalDate, Media, Person, Relationship, Source } from '../domain/family'
 import { relationshipTypes } from '../domain/family'
 import TagInput from './TagInput.vue'
 import { dateFromDraft, dateToDraft, formatGenealogicalDate } from '../presentation/genealogical-dates'
+import { peopleWithinRelationshipHops } from '../presentation/vue-flow-adapter'
 import {
   deleteCustomField,
   deleteEvent,
@@ -46,6 +48,10 @@ const selectedPersonId = ref('')
 const searchQuery = ref('')
 const peopleDisplayLimit = ref(200)
 const hiddenRelationshipTypes = ref<string[]>([])
+const focusHops = ref(1)
+const layoutSeed = ref(0)
+const nodePositions = ref<Record<string, XYPosition>>({})
+const showIsolatedPeople = ref(true)
 const focusedView = ref(false)
 const visualizer = ref<'network' | 'timeline'>('network')
 const panel = ref<'person' | 'relationship' | 'event' | 'source' | 'field' | null>(null)
@@ -99,16 +105,9 @@ const visiblePeople = computed(() => {
 const visiblePeoplePage = computed(() => visiblePeople.value.slice(0, peopleDisplayLimit.value))
 const graphPeople = computed(() => {
   if (!focusedView.value || !selectedPersonId.value) return visiblePeople.value.slice(0, 250)
-  const visibleIds = new Set([selectedPersonId.value])
-  for (const relationship of relationships.value) {
-    if (relationship.sourcePersonId === selectedPersonId.value) visibleIds.add(relationship.targetPersonId)
-    if (relationship.targetPersonId === selectedPersonId.value) visibleIds.add(relationship.sourcePersonId)
-  }
-  const relatedPeople = visiblePeople.value.filter(person => visibleIds.has(person.id))
-  const focusedPerson = relatedPeople.find(person => person.id === selectedPersonId.value)
-  return [focusedPerson, ...relatedPeople.filter(person => person.id !== selectedPersonId.value)]
-    .filter((person): person is Person => Boolean(person))
-    .slice(0, 250)
+  return peopleWithinRelationshipHops(
+    visiblePeople.value, relationships.value, selectedPersonId.value, focusHops.value, hiddenRelationshipTypes.value
+  ).slice(0, 250)
 })
 const graphIsLimited = computed(() => graphPeople.value.length === 250 && visiblePeople.value.length > graphPeople.value.length)
 const relationshipLabels = computed(() => Object.fromEntries(visibleRelationshipTypes.value.map(type => [type, relationshipTypeLabel(type)])))
@@ -260,6 +259,26 @@ async function refresh(): Promise<void> {
   hiddenRelationshipTypes.value = Array.isArray(savedHiddenTypes)
     ? savedHiddenTypes.filter((type): type is string => typeof type === 'string')
     : []
+  const savedFocusHops = preference?.data?.focusHops
+  focusHops.value = typeof savedFocusHops === 'number' && Number.isFinite(savedFocusHops)
+    ? Math.max(1, Math.min(5, Math.floor(savedFocusHops)))
+    : 1
+  const savedLayoutSeed = preference?.data?.layoutSeed
+  layoutSeed.value = typeof savedLayoutSeed === 'number' && Number.isSafeInteger(savedLayoutSeed) && savedLayoutSeed >= 0
+    ? savedLayoutSeed
+    : 0
+  showIsolatedPeople.value = preference?.data?.showIsolatedPeople !== false
+  const savedNodePositions = preference?.data?.nodePositions
+  nodePositions.value = savedNodePositions && typeof savedNodePositions === 'object' && !Array.isArray(savedNodePositions)
+    ? Object.fromEntries(Object.entries(savedNodePositions as Record<string, unknown>).flatMap(([personId, value]) => {
+      if (!value || typeof value !== 'object') return []
+      const position = value as Record<string, unknown>
+      return typeof position.x === 'number' && Number.isFinite(position.x) &&
+        typeof position.y === 'number' && Number.isFinite(position.y)
+        ? [[personId, { x: position.x, y: position.y }]]
+        : []
+    }))
+    : {}
   const recordQueries: Promise<unknown>[] = [
     listPeople(treeId), listRelationships(treeId), listEvents(treeId), listSources(treeId), listMedia(treeId), listCustomFields(treeId)
   ]
@@ -678,6 +697,27 @@ function toggleRelationshipType(type: string, checked: boolean): void {
   void persistVisualizerPreference()
 }
 
+function updateFocusHops(hops: number): void {
+  focusHops.value = Math.max(1, Math.min(5, Math.floor(hops)))
+  void persistVisualizerPreference()
+}
+
+function updateNodePositions(positions: Record<string, XYPosition>): void {
+  nodePositions.value = positions
+  void persistVisualizerPreference()
+}
+
+function updateShowIsolatedPeople(show: boolean): void {
+  showIsolatedPeople.value = show
+  void persistVisualizerPreference()
+}
+
+function rearrangeGraph(): void {
+  nodePositions.value = {}
+  layoutSeed.value++
+  void persistVisualizerPreference()
+}
+
 function loadMorePeople(): void {
   peopleDisplayLimit.value += 200
 }
@@ -692,7 +732,11 @@ async function persistVisualizerPreference(): Promise<void> {
   try {
     await saveVisualizerPreference(activeTreeId.value, 'workspace', {
       visualizer: visualizer.value,
-      hiddenRelationshipTypes: hiddenRelationshipTypes.value
+      hiddenRelationshipTypes: hiddenRelationshipTypes.value,
+      focusHops: focusHops.value,
+      layoutSeed: layoutSeed.value,
+      nodePositions: nodePositions.value,
+      showIsolatedPeople: showIsolatedPeople.value
     })
   } catch (error) {
     errorMessage.value = t('errors.save', { reason: error instanceof Error ? error.message : String(error) })
@@ -829,7 +873,14 @@ onBeforeUnmount(() => {
             :person-labels="personLabels"
             :selected-person-id="selectedPersonId"
             :focused="focusedView"
+            :focus-hops="focusHops"
+            :layout-seed="layoutSeed"
+            :node-positions="nodePositions"
+            :show-isolated-people="showIsolatedPeople"
             :filters-label="t('visualizer.filters')"
+            :focus-hops-label="t('graph.focusHops')"
+            :show-isolated-label="t('graph.showIsolated')"
+            :rearrange-label="t('graph.rearrange')"
             :direction-legend-label="t('graph.directionLegend')"
             :one-way-label="t('graph.oneWay')"
             :mutual-label="t('graph.mutual')"
@@ -839,6 +890,10 @@ onBeforeUnmount(() => {
             :show-large-graph-hint="graphIsLimited"
             @select-person="selectVisualizerPerson"
             @toggle-relationship-type="toggleRelationshipType"
+            @update-focus-hops="updateFocusHops"
+            @update-node-positions="updateNodePositions"
+            @update-show-isolated-people="updateShowIsolatedPeople"
+            @rearrange="rearrangeGraph"
             @add-person="openPerson()"
             @create-relationship="openRelationshipFromConnection"
           />

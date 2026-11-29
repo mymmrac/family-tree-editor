@@ -2,7 +2,7 @@
 import { Background } from '@vue-flow/background'
 import { Controls } from '@vue-flow/controls'
 import { MiniMap } from '@vue-flow/minimap'
-import { VueFlow, type Connection, type NodeMouseEvent } from '@vue-flow/core'
+import { Handle, Position, VueFlow, type Connection, type Node, type NodeMouseEvent, type XYPosition } from '@vue-flow/core'
 import { computed, ref } from 'vue'
 import type { Person, Relationship } from '../domain/family'
 import { toFamilyGraph } from '../presentation/vue-flow-adapter'
@@ -16,7 +16,14 @@ const props = defineProps<{
   personLabels: Record<string, string>
   selectedPersonId: string
   focused: boolean
+  focusHops: number
+  layoutSeed: number
+  nodePositions: Record<string, XYPosition>
+  showIsolatedPeople: boolean
   filtersLabel: string
+  focusHopsLabel: string
+  showIsolatedLabel: string
+  rearrangeLabel: string
   directionLegendLabel: string
   oneWayLabel: string
   mutualLabel: string
@@ -31,10 +38,15 @@ const emit = defineEmits<{
   (event: 'toggleRelationshipType', type: string, checked: boolean): void
   (event: 'addPerson'): void
   (event: 'createRelationship', sourcePersonId: string, targetPersonId: string): void
+  (event: 'updateFocusHops', hops: number): void
+  (event: 'updateNodePositions', positions: Record<string, XYPosition>): void
+  (event: 'updateShowIsolatedPeople', show: boolean): void
+  (event: 'rearrange'): void
 }>()
 
 const graphFrame = ref<HTMLDivElement | null>(null)
 const contextMenuPosition = ref<[number, number] | null>(null)
+const layoutVersion = ref(0)
 const contextMenuStyle = computed(() => {
   const position = contextMenuPosition.value
   if (!position) return undefined
@@ -51,8 +63,21 @@ const graph = computed(() => toFamilyGraph(
   props.hiddenRelationshipTypes,
   type => props.relationshipLabels[type] || type.replaceAll('_', ' '),
   person => props.personLabels[person.id] || '',
-  props.selectedPersonId
+  props.selectedPersonId,
+  props.nodePositions,
+  props.showIsolatedPeople,
+  props.layoutSeed
 ))
+
+function saveNodePosition(event: { node: Node }): void {
+  const { node } = event
+  emit('updateNodePositions', { ...props.nodePositions, [node.id]: { ...node.position } })
+}
+
+function rearrange(): void {
+  layoutVersion.value++
+  emit('rearrange')
+}
 
 function selectNode(event: { node: { id: string } }): void {
   closeContextMenu()
@@ -61,6 +86,14 @@ function selectNode(event: { node: { id: string } }): void {
 
 function updateFilter(type: string, event: Event): void {
   emit('toggleRelationshipType', type, (event.target as HTMLInputElement).checked)
+}
+
+function updateFocusHops(event: Event): void {
+  emit('updateFocusHops', Number((event.target as HTMLSelectElement).value))
+}
+
+function updateShowIsolatedPeople(event: Event): void {
+  emit('updateShowIsolatedPeople', (event.target as HTMLInputElement).checked)
 }
 
 function closeContextMenu(): void {
@@ -104,6 +137,16 @@ function createRelationship(connection: Connection): void {
         <input type="checkbox" :checked="!hiddenRelationshipTypes.includes(type)" @change="updateFilter(type, $event)">
         {{ relationshipLabels[type] || type.replaceAll('_', ' ') }}
       </label>
+      <label>
+        {{ focusHopsLabel }}
+        <select :value="focusHops" @change="updateFocusHops">
+          <option v-for="hops in [1, 2, 3, 4, 5]" :key="hops" :value="hops">{{ hops }}</option>
+        </select>
+      </label>
+      <label>
+        <input type="checkbox" :checked="showIsolatedPeople" @change="updateShowIsolatedPeople">
+        {{ showIsolatedLabel }}
+      </label>
     </div>
     <p v-if="showLargeGraphHint" class="graph-hint">{{ largeGraphHint }}</p>
     <div class="direction-legend" :aria-label="directionLegendLabel">
@@ -112,20 +155,32 @@ function createRelationship(connection: Connection): void {
       <span><strong aria-hidden="true">↔</strong>{{ mutualLabel }}</span>
     </div>
     <VueFlow
-      :key="focused ? selectedPersonId : 'all'"
+      :key="`${focused ? selectedPersonId : 'all'}:${layoutVersion}`"
       :nodes="graph.nodes"
       :edges="graph.edges"
+      connection-mode="loose"
       fit-view-on-init
       @connect="createRelationship"
+      @node-drag-stop="saveNodePosition"
       @node-click="selectNode"
       @node-context-menu="openNodeContextMenu"
       @pane-click="closeContextMenu"
       @pane-context-menu="openContextMenu"
     >
+      <template #node-default="{ data }">
+        <Handle id="top" type="target" :position="Position.Top" />
+        <Handle id="left" type="target" :position="Position.Left" />
+        {{ data.label }}
+        <Handle id="bottom" type="source" :position="Position.Bottom" />
+        <Handle id="right" type="source" :position="Position.Right" />
+      </template>
       <Background pattern-color="var(--color-border-strong)" :gap="24" />
       <MiniMap pannable zoomable />
       <Controls />
     </VueFlow>
+    <div class="graph-actions">
+      <button type="button" @click="rearrange">{{ rearrangeLabel }}</button>
+    </div>
     <div
       v-if="contextMenuPosition"
       class="graph-context-menu"
@@ -143,6 +198,7 @@ function createRelationship(connection: Connection): void {
 :deep(.vue-flow) { background: var(--color-bg); }
 :deep(.vue-flow__node) { min-width: 140px; padding: .7rem 1rem; border: 1px solid var(--color-border-strong); border-radius: var(--radius-lg); background: var(--color-surface); color: var(--color-text); text-align: center; white-space: pre-line; box-shadow: var(--color-inset-highlight) 1px 1px 0 0 inset; transition: border-color var(--transition-fast), background var(--transition-fast); }
 :deep(.vue-flow__node.selected) { border-color: var(--color-accent); background: var(--color-surface-elevated); }
+:deep(.vue-flow__node.filtered-out) { opacity: .5; }
 :deep(.vue-flow__node.selectable:hover) { box-shadow: var(--color-inset-highlight) 1px 1px 0 0 inset; }
 :deep(.vue-flow__handle) { border-color: var(--color-surface); }
 :deep(.vue-flow__node:not(.selected) .vue-flow__handle) { opacity: 0; pointer-events: none; }
@@ -162,6 +218,9 @@ function createRelationship(connection: Connection): void {
 .relationship-filters span { color: var(--color-text-heading-soft); font-size: var(--font-size-ui); font-weight: var(--font-weight-medium); }
 .relationship-filters label { display: flex; align-items: center; gap: .5rem; color: var(--color-text-muted); }
 .relationship-filters input { width: 16px; min-width: 16px; height: 16px; min-height: 16px; margin: 0; padding: 0; accent-color: var(--color-accent); }
+.relationship-filters select { min-height: 30px; padding: .2rem .4rem; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-bg); color: var(--color-text); }
+.graph-actions { position: absolute; z-index: 4; top: 72px; right: 12px; }
+.graph-actions button { min-height: 32px; padding: .3rem .6rem; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-text); font-size: var(--font-size-caption); }
 .direction-legend { position: absolute; z-index: 4; top: 12px; right: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .7rem; max-width: 260px; padding: .55rem .7rem; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-text-muted); font-size: var(--font-size-caption); }
 .direction-legend > span:first-child { color: var(--color-text-heading-soft); font-weight: var(--font-weight-medium); }
 .direction-legend strong { margin-right: .25rem; color: var(--color-accent); font-size: var(--font-size-ui); }

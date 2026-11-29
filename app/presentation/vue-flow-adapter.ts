@@ -1,14 +1,257 @@
-import { MarkerType, type Edge, type Node } from '@vue-flow/core'
+import { MarkerType, type Edge, type Node, type XYPosition } from '@vue-flow/core'
 import type { Person, Relationship } from '../domain/family'
 
-const symmetricRelationshipTypes = new Set([
-  'sibling',
-  'half_sibling',
-  'step_sibling',
-  'spouse',
-  'former_spouse',
-  'partner'
-])
+export const relationshipStyles: Record<string, { directed: boolean; style?: Record<string, string> }> = {
+  biological_parent: { directed: true },
+  adoptive_parent: { directed: true, style: { strokeDasharray: '6 4' } },
+  foster_parent: { directed: true, style: { strokeDasharray: '2 4' } },
+  step_parent: { directed: true, style: { strokeDasharray: '6 4' } },
+  guardian: { directed: true, style: { strokeDasharray: '2 4' } },
+  sibling: { directed: false },
+  half_sibling: { directed: false, style: { strokeDasharray: '6 4' } },
+  step_sibling: { directed: false, style: { strokeDasharray: '2 4' } },
+  spouse: { directed: false },
+  former_spouse: { directed: false, style: { strokeDasharray: '6 4' } },
+  partner: { directed: false },
+  custom: { directed: true }
+}
+
+export function peopleWithinRelationshipHops(
+  people: Person[], relationships: Relationship[], focusPersonId: string, hops: number, hiddenTypes: string[] = []
+): Person[] {
+  const peopleById = new Map(people.map(person => [person.id, person]))
+  if (!peopleById.has(focusPersonId)) return []
+
+  const adjacency = new Map<string, string[]>()
+  for (const relationship of relationships) {
+    if (hiddenTypes.includes(relationship.relationshipType) ||
+      !peopleById.has(relationship.sourcePersonId) || !peopleById.has(relationship.targetPersonId)) continue
+
+    adjacency.set(relationship.sourcePersonId, [...(adjacency.get(relationship.sourcePersonId) || []), relationship.targetPersonId])
+    adjacency.set(relationship.targetPersonId, [...(adjacency.get(relationship.targetPersonId) || []), relationship.sourcePersonId])
+  }
+
+  const maxHops = Number.isFinite(hops) ? Math.max(0, Math.floor(hops)) : 0
+  const distances = new Map([[focusPersonId, 0]])
+  const queue = [focusPersonId]
+  for (let index = 0; index < queue.length; index++) {
+    const personId = queue[index]
+    const distance = distances.get(personId) || 0
+    if (distance >= maxHops) continue
+
+    for (const connectedPersonId of adjacency.get(personId) || []) {
+      if (distances.has(connectedPersonId)) continue
+      distances.set(connectedPersonId, distance + 1)
+      queue.push(connectedPersonId)
+    }
+  }
+
+  return [peopleById.get(focusPersonId)!, ...people.filter(person => person.id !== focusPersonId && distances.has(person.id))]
+}
+
+function layoutPositions(
+  people: Person[], relationships: Relationship[], savedPositions: Record<string, XYPosition>, layoutSeed: number
+): Map<string, XYPosition> {
+  const positions = new Map<string, XYPosition>()
+  const lockedIds = new Set<string>()
+  const adjacency = new Map<string, string[]>()
+
+  for (const person of people) {
+    const savedPosition = savedPositions[person.id]
+    if (savedPosition) {
+      positions.set(person.id, { ...savedPosition })
+      lockedIds.add(person.id)
+    }
+  }
+
+  for (const relationship of relationships) {
+    adjacency.set(relationship.sourcePersonId, [...(adjacency.get(relationship.sourcePersonId) || []), relationship.targetPersonId])
+    adjacency.set(relationship.targetPersonId, [...(adjacency.get(relationship.targetPersonId) || []), relationship.sourcePersonId])
+  }
+
+  people.forEach((person, index) => {
+    if (positions.has(person.id)) return
+
+    const nearby = (adjacency.get(person.id) || []).map(personId => positions.get(personId)).filter((position): position is XYPosition => Boolean(position))
+    if (nearby.length) {
+      const offset = index * 2.399 + layoutSeed * Math.PI / 4
+      positions.set(person.id, {
+        x: nearby.reduce((total, position) => total + position.x, 0) / nearby.length + Math.cos(offset) * 150,
+        y: nearby.reduce((total, position) => total + position.y, 0) / nearby.length + Math.sin(offset) * 150
+      })
+      return
+    }
+
+    const angle = index * 2.399 + layoutSeed * Math.PI / 4
+    const radius = 260 * Math.sqrt(index + 1)
+    positions.set(person.id, {
+      x: 600 + layoutSeed * 37 + Math.cos(angle) * radius,
+      y: 400 - layoutSeed * 23 + Math.sin(angle) * radius
+    })
+  })
+
+  const peopleById = new Map(people.map(person => [person.id, person]))
+  for (let iteration = 0; iteration < 48; iteration++) {
+    const forces = new Map<string, XYPosition>()
+    const center = [...positions.values()].reduce((total, position) => ({ x: total.x + position.x, y: total.y + position.y }), { x: 0, y: 0 })
+    center.x /= Math.max(positions.size, 1)
+    center.y /= Math.max(positions.size, 1)
+
+    for (const person of people) {
+      if (lockedIds.has(person.id)) continue
+      const position = positions.get(person.id)!
+      let x = (center.x - position.x) * 0.002
+      let y = (center.y - position.y) * 0.002
+
+      for (const other of people) {
+        if (other.id === person.id) continue
+        const otherPosition = positions.get(other.id)!
+        const dx = position.x - otherPosition.x
+        const dy = position.y - otherPosition.y
+        const distanceSquared = Math.max(dx * dx + dy * dy, 1)
+        const strength = 18000 / (distanceSquared * Math.sqrt(distanceSquared))
+        x += dx * strength
+        y += dy * strength
+      }
+
+      for (const connectedPersonId of adjacency.get(person.id) || []) {
+        if (!peopleById.has(connectedPersonId)) continue
+        const connectedPosition = positions.get(connectedPersonId)!
+        const dx = connectedPosition.x - position.x
+        const dy = connectedPosition.y - position.y
+        const distance = Math.max(Math.hypot(dx, dy), 1)
+        const strength = (distance - 230) * 0.018 / distance
+        x += dx * strength
+        y += dy * strength
+      }
+
+      forces.set(person.id, { x, y })
+    }
+
+    const movementLimit = 12 - iteration * 0.22
+    for (const [personId, force] of forces) {
+      const magnitude = Math.max(Math.hypot(force.x, force.y), 1)
+      const scale = Math.min(magnitude, movementLimit) / magnitude
+      const position = positions.get(personId)!
+      positions.set(personId, { x: position.x + force.x * scale, y: position.y + force.y * scale })
+    }
+  }
+
+  return positions
+}
+
+type HandleSide = 'top' | 'left' | 'bottom' | 'right'
+
+type RoutedEdge = {
+  source: string
+  target: string
+  sourceHandle: HandleSide
+  targetHandle: HandleSide
+  start: XYPosition
+  end: XYPosition
+  cost: number
+}
+
+const handleSides: HandleSide[] = ['top', 'left', 'bottom', 'right']
+const handleNormals: Record<HandleSide, XYPosition> = {
+  top: { x: 0, y: -1 },
+  left: { x: -1, y: 0 },
+  bottom: { x: 0, y: 1 },
+  right: { x: 1, y: 0 }
+}
+const nodeWidth = 140
+const nodeHeight = 48
+
+function handlePosition(position: XYPosition, side: HandleSide): XYPosition {
+  switch (side) {
+    case 'top': return { x: position.x + nodeWidth / 2, y: position.y }
+    case 'left': return { x: position.x, y: position.y + nodeHeight / 2 }
+    case 'bottom': return { x: position.x + nodeWidth / 2, y: position.y + nodeHeight }
+    case 'right': return { x: position.x + nodeWidth, y: position.y + nodeHeight / 2 }
+  }
+}
+
+function edgeHandleChoices(source: string, target: string, positions: Map<string, XYPosition>): RoutedEdge[] {
+  const sourcePosition = positions.get(source)!
+  const targetPosition = positions.get(target)!
+  const sourceCenter = { x: sourcePosition.x + nodeWidth / 2, y: sourcePosition.y + nodeHeight / 2 }
+  const targetCenter = { x: targetPosition.x + nodeWidth / 2, y: targetPosition.y + nodeHeight / 2 }
+  const deltaX = targetCenter.x - sourceCenter.x
+  const deltaY = targetCenter.y - sourceCenter.y
+  const centerDistance = Math.max(Math.hypot(deltaX, deltaY), 1)
+  const towardTarget = { x: deltaX / centerDistance, y: deltaY / centerDistance }
+  const towardSource = { x: -towardTarget.x, y: -towardTarget.y }
+  const choices: RoutedEdge[] = []
+
+  for (const sourceHandle of handleSides) {
+    for (const targetHandle of handleSides) {
+      const start = handlePosition(sourcePosition, sourceHandle)
+      const end = handlePosition(targetPosition, targetHandle)
+      const sourceAlignment = Math.max(0, handleNormals[sourceHandle].x * towardTarget.x + handleNormals[sourceHandle].y * towardTarget.y)
+      const targetAlignment = Math.max(0, handleNormals[targetHandle].x * towardSource.x + handleNormals[targetHandle].y * towardSource.y)
+      choices.push({
+        source,
+        target,
+        sourceHandle,
+        targetHandle,
+        start,
+        end,
+        cost: Math.hypot(end.x - start.x, end.y - start.y) + (2 - sourceAlignment - targetAlignment) * 120
+      })
+    }
+  }
+
+  return choices
+}
+
+function segmentsCross(first: RoutedEdge, second: RoutedEdge): boolean {
+  const firstOrientation = (first.end.x - first.start.x) * (second.start.y - first.start.y) -
+    (first.end.y - first.start.y) * (second.start.x - first.start.x)
+  const secondOrientation = (first.end.x - first.start.x) * (second.end.y - first.start.y) -
+    (first.end.y - first.start.y) * (second.end.x - first.start.x)
+  const thirdOrientation = (second.end.x - second.start.x) * (first.start.y - second.start.y) -
+    (second.end.y - second.start.y) * (first.start.x - second.start.x)
+  const fourthOrientation = (second.end.x - second.start.x) * (first.end.y - second.start.y) -
+    (second.end.y - second.start.y) * (first.end.x - second.start.x)
+
+  return firstOrientation * secondOrientation < 0 && thirdOrientation * fourthOrientation < 0
+}
+
+function chooseEdgeHandles(
+  relationships: Relationship[], positions: Map<string, XYPosition>
+): Map<string, Pick<RoutedEdge, 'sourceHandle' | 'targetHandle'>> {
+  const choices = relationships.map(relationship =>
+    edgeHandleChoices(relationship.sourcePersonId, relationship.targetPersonId, positions))
+  const routedEdges = choices.map(edgeChoices => edgeChoices[0])
+  const crossingPenalty = 2000
+
+  for (let iteration = 0; iteration < 3; iteration++) {
+    for (let edgeIndex = 0; edgeIndex < routedEdges.length; edgeIndex++) {
+      const relationship = relationships[edgeIndex]
+      let bestChoice = routedEdges[edgeIndex]
+      let bestCost = Number.POSITIVE_INFINITY
+
+      for (const candidate of choices[edgeIndex]) {
+        const crossingCount = routedEdges.reduce((count, other, otherIndex) => {
+          if (otherIndex === edgeIndex || other.source === relationship.sourcePersonId || other.source === relationship.targetPersonId ||
+            other.target === relationship.sourcePersonId || other.target === relationship.targetPersonId) return count
+          return count + Number(segmentsCross(candidate, other))
+        }, 0)
+        const candidateCost = candidate.cost + crossingCount * crossingPenalty
+        if (candidateCost >= bestCost) continue
+        bestChoice = candidate
+        bestCost = candidateCost
+      }
+
+      routedEdges[edgeIndex] = bestChoice
+    }
+  }
+
+  return new Map(relationships.map((relationship, index) => [relationship.id, {
+    sourceHandle: routedEdges[index].sourceHandle,
+    targetHandle: routedEdges[index].targetHandle
+  }]))
+}
 
 export function toFamilyGraph(
   people: Person[],
@@ -16,33 +259,48 @@ export function toFamilyGraph(
   hiddenTypes: string[] = [],
   relationshipLabel: (type: string) => string = type => type.replaceAll('_', ' '),
   personLabel: (person: Person) => string = person => [person.preferredName || person.givenName, person.familyName].filter(Boolean).join(' ') || 'Unnamed person',
-  selectedPersonId = ''
+  selectedPersonId = '',
+  positions: Record<string, XYPosition> = {},
+  showIsolatedPeople = true,
+  layoutSeed = 0
 ): { nodes: Node[]; edges: Edge[] } {
-  const visiblePeople = people
+  const peopleById = new Set(people.map(person => person.id))
+  const visibleRelationships = relationships.filter(relationship =>
+    !hiddenTypes.includes(relationship.relationshipType) &&
+    peopleById.has(relationship.sourcePersonId) && peopleById.has(relationship.targetPersonId)
+  )
+  const connectedPeople = new Set(visibleRelationships.flatMap(relationship => [relationship.sourcePersonId, relationship.targetPersonId]))
+  const visiblePeople = showIsolatedPeople ? people : people.filter(person => connectedPeople.has(person.id))
   const visibleIds = new Set(visiblePeople.map(person => person.id))
+  const positionsById = layoutPositions(visiblePeople, visibleRelationships, positions, layoutSeed)
+  const edgeHandles = chooseEdgeHandles(visibleRelationships, positionsById)
+  const peopleWithFilteredRelationships = new Set(relationships
+    .filter(relationship => hiddenTypes.includes(relationship.relationshipType))
+    .flatMap(relationship => [relationship.sourcePersonId, relationship.targetPersonId]))
   const nodes: Node[] = visiblePeople.map((person, index) => ({
     id: person.id,
     type: 'default',
+    class: !connectedPeople.has(person.id) && peopleWithFilteredRelationships.has(person.id) ? 'filtered-out' : undefined,
     selected: person.id === selectedPersonId,
-    position: { x: (index % 5) * 230, y: Math.floor(index / 5) * 150 },
+    position: positionsById.get(person.id) || { x: (index % 5) * 230, y: Math.floor(index / 5) * 150 },
     data: {
       label: personLabel(person)
     }
   }))
-  const edges: Edge[] = relationships
-    .filter(relationship => !hiddenTypes.includes(relationship.relationshipType))
+  const edges: Edge[] = visibleRelationships
     .filter(relationship => visibleIds.has(relationship.sourcePersonId) && visibleIds.has(relationship.targetPersonId))
     .map(relationship => ({
       id: relationship.id,
       source: relationship.sourcePersonId,
       target: relationship.targetPersonId,
+      ...edgeHandles.get(relationship.id),
       label: relationshipLabel(relationship.relationshipType),
       type: 'smoothstep',
       animated: false,
-      ...(symmetricRelationshipTypes.has(relationship.relationshipType)
-        ? { markerStart: { type: MarkerType.ArrowClosed, color: 'var(--color-accent)' } }
-        : {}),
-      markerEnd: { type: MarkerType.ArrowClosed, color: 'var(--color-accent)' }
+      style: relationshipStyles[relationship.relationshipType]?.style,
+      ...(relationshipStyles[relationship.relationshipType]?.directed === false
+        ? {}
+        : { markerEnd: { type: MarkerType.ArrowClosed, color: 'var(--color-accent)' } })
     }))
 
   return { nodes, edges }
