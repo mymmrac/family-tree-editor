@@ -5,6 +5,7 @@ import type { CustomFieldDefinition, FamilyEvent, FamilyTree, GenealogicalDate, 
 import { genderValues, relationshipTypes } from '../domain/family'
 import TagInput from './TagInput.vue'
 import { dateFromDraft, dateToDraft, formatGenealogicalDate } from '../presentation/genealogical-dates'
+import { relationshipDisplayKey, relationshipSection, type RelationshipSection } from '../presentation/relationship-display'
 import { peopleWithinRelationshipHops } from '../presentation/vue-flow-adapter'
 import {
   deleteCustomField,
@@ -86,9 +87,18 @@ const fieldDraft = reactive({ id: '', name: '', key: '', target: 'person', type:
 
 const activeTree = computed(() => trees.value.find(tree => tree.id === activeTreeId.value))
 const selectedPerson = computed(() => people.value.find(person => person.id === selectedPersonId.value))
+const relationshipSectionKeys: RelationshipSection[] = ['parents', 'children', 'siblings', 'other']
 const selectedRelationships = computed(() => relationships.value.filter(relationship =>
   relationship.sourcePersonId === selectedPersonId.value || relationship.targetPersonId === selectedPersonId.value
 ))
+const selectedRelationshipGroups = computed(() => relationshipSectionKeys
+  .map(key => ({
+    key,
+    relationships: selectedRelationships.value.filter(relationship =>
+      relationshipSection(relationship, selectedPersonId.value) === key
+    )
+  }))
+  .filter(group => group.relationships.length))
 const selectedEvents = computed(() => events.value.filter(event => event.participants.some(person => person.personId === selectedPersonId.value)))
 const selectedMedia = computed(() => {
   const eventIds = new Set(selectedEvents.value.map(event => event.id))
@@ -134,6 +144,16 @@ function relationshipTypeLabel(type: string): string {
   return relationshipTypes.includes(type as (typeof relationshipTypes)[number])
     ? t(`relationships.${type}`)
     : type.replaceAll('_', ' ')
+}
+
+function relationshipOtherPersonId(relationship: Relationship): string {
+  return relationship.sourcePersonId === selectedPersonId.value ? relationship.targetPersonId : relationship.sourcePersonId
+}
+
+function relationshipPersonLabel(relationship: Relationship): string {
+  const relatedPerson = people.value.find(person => person.id === relationshipOtherPersonId(relationship))
+  const displayKey = relationshipDisplayKey(relationship, selectedPersonId.value, relatedPerson?.gender)
+  return displayKey ? t(`relationships.${displayKey}`) : relationshipTypeLabel(relationship.relationshipType)
 }
 
 function eventTypeLabel(type: string): string {
@@ -980,13 +1000,16 @@ onBeforeUnmount(() => {
             <section class="detail-section">
               <div class="section-heading"><h2>{{ t('relationships.title') }}</h2><button @click="openRelationship()">＋</button></div>
               <p v-if="!selectedRelationships.length" class="muted">{{ t('relationships.empty') }}</p>
-              <div v-for="relationship in selectedRelationships" :key="relationship.id" class="record-row">
-                <button class="record-copy" @click="selectVisualizerPerson(relationship.sourcePersonId === selectedPersonId ? relationship.targetPersonId : relationship.sourcePersonId)">
-                  <strong>{{ displayName(people.find(person => person.id === (relationship.sourcePersonId === selectedPersonId ? relationship.targetPersonId : relationship.sourcePersonId))!) }}</strong>
-                  <small>{{ relationshipTypeLabel(relationship.relationshipType) }}</small>
-                </button>
-                <button :aria-label="t('actions.edit')" @click="openRelationship(relationship)">✎</button>
-                <button :aria-label="t('actions.delete')" @click="removeRelationshipRecord(relationship.id)">×</button>
+              <div v-for="group in selectedRelationshipGroups" :key="group.key" class="relationship-group">
+                <h3 class="relationship-group-title">{{ t(`relationships.${group.key}`) }}</h3>
+                <div v-for="relationship in group.relationships" :key="relationship.id" class="record-row">
+                  <button class="record-copy" @click="selectVisualizerPerson(relationshipOtherPersonId(relationship))">
+                    <strong>{{ displayName(people.find(person => person.id === relationshipOtherPersonId(relationship))!) }}</strong>
+                    <small>{{ relationshipPersonLabel(relationship) }}</small>
+                  </button>
+                  <button :aria-label="t('actions.edit')" @click="openRelationship(relationship)">✎</button>
+                  <button :aria-label="t('actions.delete')" @click="removeRelationshipRecord(relationship.id)">×</button>
+                </div>
               </div>
             </section>
 
@@ -1144,6 +1167,8 @@ onBeforeUnmount(() => {
 .person-facts > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); gap: .65rem; }
 .person-facts dt { color: var(--color-text-muted); font-size: var(--font-size-caption); }
 .person-facts dd { min-width: 0; margin: 0; color: var(--color-text); font-size: var(--font-size-ui); overflow-wrap: anywhere; white-space: pre-wrap; }
+.relationship-group { margin-top: .75rem; }
+.relationship-group-title { margin: 0 0 .35rem; color: var(--color-text-muted); font-size: var(--font-size-caption); font-weight: var(--font-weight-medium); }
 .tree-create label:has(:required)::before, .tree-create label:has(:required)::after, .editor-form label:has(:required)::before, .editor-form label:has(:required)::after { content: none; }
 .tree-create label:has(:required), .editor-form label:has(:required) { padding-left: 0; }
 .required-marker { color: var(--color-accent); font-weight: var(--font-weight-semibold); }
