@@ -14,6 +14,8 @@ pnpm build
 
 Generate deployable static files with `pnpm generate`. The generated site is written to `.output/public`; deploy that directory to any static web host. Because data is stored locally in the browser, each browser profile has its own data and regular ZIP backups are important.
 
+The GitHub Actions workflow publishes the generated site to GitHub Pages from the repository's default branch. Set the repository's Pages build and deployment source to **GitHub Actions** in its settings to enable publishing.
+
 ## Features
 
 - Multiple family trees with editable people, typed relationships, events, sources, custom fields, and attachments.

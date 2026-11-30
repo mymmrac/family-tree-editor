@@ -1,4 +1,6 @@
 // https://nuxt.com/docs/api/configuration/nuxt-config
+const appBaseURL = process.env.NUXT_APP_BASE_URL || '/'
+
 export default defineNuxtConfig({
   compatibilityDate: '2025-07-15',
   devtools: { enabled: true },
@@ -15,9 +17,10 @@ export default defineNuxtConfig({
     ]
   },
   app: {
+    baseURL: appBaseURL,
     head: {
       title: 'Family Tree',
-      link: [{ rel: 'icon', type: 'image/svg+xml', href: '/tree-logo.svg' }],
+      link: [{ rel: 'icon', type: 'image/svg+xml', href: `${appBaseURL}tree-logo.svg` }],
       meta: [{ name: 'theme-color', content: '#000000' }]
     }
   }
