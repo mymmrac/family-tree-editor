@@ -5,6 +5,7 @@ import type { CustomFieldDefinition, FamilyEvent, FamilyTree, GenealogicalDate, 
 import { genderValues, relationshipTypes } from '../domain/family'
 import TagInput from './TagInput.vue'
 import { dateFromDraft, dateToDraft, formatGenealogicalDate } from '../presentation/genealogical-dates'
+import { isEditPersonShortcut } from '../presentation/keyboard-shortcuts'
 import { relationshipDisplayKey, relationshipSection, type RelationshipSection } from '../presentation/relationship-display'
 import { peopleWithinRelationshipHops } from '../presentation/vue-flow-adapter'
 import {
@@ -824,7 +825,7 @@ function handleKeydown(event: KeyboardEvent): void {
   const isTextEntryTarget = target instanceof HTMLElement &&
     (target.isContentEditable || target.closest('input, textarea, select'))
   if (
-    event.key.toLowerCase() !== 'e' || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
+    !isEditPersonShortcut(event) || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
     panel.value || isTextEntryTarget
   ) return
 
