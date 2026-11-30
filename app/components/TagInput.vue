@@ -43,7 +43,7 @@ function removeTag(tagToRemove: string): void {
       {{ tag }}
       <button type="button" :aria-label="removeLabel(tag)" @click="removeTag(tag)">×</button>
     </span>
-    <input v-model="draft" list="person-tag-autocomplete" :placeholder="placeholder" @keydown="handleKeydown" @blur="addTags">
+    <input v-model="draft" list="person-tag-autocomplete" data-bwignore="true" data-lpignore="true" :placeholder="placeholder" @keydown="handleKeydown" @blur="addTags">
     <datalist id="person-tag-autocomplete">
       <option v-for="suggestion in suggestions" :key="suggestion" :value="suggestion" />
     </datalist>

@@ -900,9 +900,9 @@ onBeforeUnmount(() => {
     <section v-if="loading" class="empty-state"><p>{{ t('app.loading') }}</p></section>
     <section v-else-if="!trees.length" class="empty-state setup-state">
       <p class="eyebrow">{{ t('app.title') }}</p><h1>{{ t('tree.empty') }}</h1>
-      <form class="tree-create" @submit.prevent="createTree" @keydown.enter="handleFormEnter">
-        <label><span>{{ t('tree.name') }} <span class="required-marker" aria-hidden="true">*</span></span><input v-model="treeDraft.name" required autofocus></label>
-        <label>{{ t('tree.description') }}<textarea v-model="treeDraft.description" rows="3" /></label>
+      <form class="tree-create" data-bwignore="true" data-lpignore="true" @submit.prevent="createTree" @keydown.enter="handleFormEnter">
+        <label><span>{{ t('tree.name') }} <span class="required-marker" aria-hidden="true">*</span></span><input v-model="treeDraft.name" data-bwignore="true" data-lpignore="true" required autofocus></label>
+        <label>{{ t('tree.description') }}<textarea v-model="treeDraft.description" data-bwignore="true" data-lpignore="true" rows="3" /></label>
         <button class="primary" type="submit">{{ t('tree.create') }}</button>
       </form>
     </section>
@@ -927,7 +927,7 @@ onBeforeUnmount(() => {
 
       <div class="workspace-grid">
         <aside class="people-rail" :aria-label="t('people.title')">
-          <label class="search-box"><span class="sr-only">{{ t('people.search') }}</span><input v-model="searchQuery" type="search" :placeholder="t('people.search')"></label>
+          <label class="search-box"><span class="sr-only">{{ t('people.search') }}</span><input v-model="searchQuery" type="search" data-bwignore="true" data-lpignore="true" :placeholder="t('people.search')"></label>
           <div class="rail-heading"><h2>{{ t('people.title') }}</h2><span>{{ visiblePeople.length }}</span></div>
           <p v-if="!people.length" class="muted">{{ t('people.empty') }}</p>
           <p v-else-if="!visiblePeople.length" class="muted">{{ t('visualizer.noResults') }}</p>
@@ -1061,7 +1061,7 @@ onBeforeUnmount(() => {
                   <img v-if="mediaUrls[item.id]" :src="mediaUrls[item.id]" :alt="item.caption || item.filename">
                   <span v-else class="media-placeholder" aria-hidden="true">▧</span>
                   <div class="media-copy"><strong>{{ item.caption || item.filename }}</strong><small>{{ humanSize(item.size) }} · {{ item.kind }}</small><span v-if="item.isPrimary" class="primary-label">{{ t('actions.primary') }}</span></div>
-                  <input class="media-caption" :aria-label="t('media.caption')" :value="item.caption" :list="autocompleteListId('media', 'caption')" :placeholder="t('media.caption')" @change="updateMediaCaption(item, $event)">
+                  <input class="media-caption" :aria-label="t('media.caption')" :value="item.caption" data-bwignore="true" data-lpignore="true" :list="autocompleteListId('media', 'caption')" :placeholder="t('media.caption')" @change="updateMediaCaption(item, $event)">
                   <button :aria-label="t('media.download')" @click="downloadMedia(item)">↓</button>
                   <button v-if="item.kind === 'photo' && !item.isPrimary" :aria-label="t('actions.primary')" @click="setPrimaryPhoto(item)">☆</button>
                   <button :aria-label="t('actions.delete')" @click="removeMediaItem(item)">×</button>
@@ -1100,57 +1100,57 @@ onBeforeUnmount(() => {
       <section class="editor-modal" role="dialog" aria-modal="true" :aria-labelledby="`dialog-title-${panel}`">
         <div class="modal-heading"><h2 :id="`dialog-title-${panel}`">{{ panel === 'person' ? (personDraft.id ? t('actions.edit') : t('actions.addPerson')) : panel === 'relationship' ? t('actions.addRelationship') : panel === 'event' ? t('actions.addEvent') : panel === 'source' ? t('actions.addSource') : t('actions.addField') }}</h2><button type="button" :aria-label="t('actions.cancel')" @click="panel = null">×</button></div>
 
-        <form v-if="panel === 'person'" class="editor-form" @submit.prevent="savePersonDraft" @keydown.enter="handleFormEnter">
+        <form v-if="panel === 'person'" class="editor-form" data-bwignore="true" data-lpignore="true" @submit.prevent="savePersonDraft" @keydown.enter="handleFormEnter">
           <fieldset><legend>{{ t('people.title') }}</legend><div class="form-grid">
-            <label><span>{{ t('people.givenName') }} <span class="required-marker" aria-hidden="true">*</span></span><input v-model="personDraft.givenName" :list="autocompleteListId('person', 'givenName')" autocomplete="given-name" required></label>
-            <label>{{ t('people.middleName') }}<input v-model="personDraft.middleName" :list="autocompleteListId('person', 'middleName')"></label>
-            <label>{{ t('people.familyName') }}<input v-model="personDraft.familyName" :list="autocompleteListId('person', 'familyName')" autocomplete="family-name"></label>
+            <label><span>{{ t('people.givenName') }} <span class="required-marker" aria-hidden="true">*</span></span><input v-model="personDraft.givenName" :list="autocompleteListId('person', 'givenName')" autocomplete="given-name" data-bwignore="true" data-lpignore="true" required></label>
+            <label>{{ t('people.middleName') }}<input v-model="personDraft.middleName" data-bwignore="true" data-lpignore="true" :list="autocompleteListId('person', 'middleName')"></label>
+            <label>{{ t('people.familyName') }}<input v-model="personDraft.familyName" :list="autocompleteListId('person', 'familyName')" autocomplete="family-name" data-bwignore="true" data-lpignore="true"></label>
             <label>{{ t('people.gender') }}<select v-model="personDraft.gender"><option value="">{{ t('people.notSpecified') }}</option><option v-for="gender in genderOptions" :key="gender" :value="gender">{{ t(`people.gender_${gender}`) }}</option></select></label>
             <label>{{ t('people.status') }}<select v-model="personDraft.livingStatus"><option value="living">{{ t('people.living') }}</option><option value="deceased">{{ t('people.deceased') }}</option><option value="unknown">{{ t('people.unknown') }}</option></select></label>
           </div></fieldset>
           <details><summary>{{ t('people.additionalNames') }}</summary><div class="form-grid">
-            <label>{{ t('people.birthName') }}<input v-model="personDraft.birthName" :list="autocompleteListId('person', 'birthName')"></label>
-            <label>{{ t('people.preferredName') }}<input v-model="personDraft.preferredName" :list="autocompleteListId('person', 'preferredName')"></label>
-            <label>{{ t('people.aliases') }}<input v-model="personDraft.aliases" :list="autocompleteListId('person', 'aliases')"></label>
-            <label>{{ t('people.titleField') }}<input v-model="personDraft.title" :list="autocompleteListId('person', 'title')"></label>
-            <label>{{ t('people.suffix') }}<input v-model="personDraft.suffix" :list="autocompleteListId('person', 'suffix')"></label>
-            <label>{{ t('people.pronouns') }}<input v-model="personDraft.pronouns" :list="autocompleteListId('person', 'pronouns')"></label>
+            <label>{{ t('people.birthName') }}<input v-model="personDraft.birthName" data-bwignore="true" data-lpignore="true" :list="autocompleteListId('person', 'birthName')"></label>
+            <label>{{ t('people.preferredName') }}<input v-model="personDraft.preferredName" data-bwignore="true" data-lpignore="true" :list="autocompleteListId('person', 'preferredName')"></label>
+            <label>{{ t('people.aliases') }}<input v-model="personDraft.aliases" data-bwignore="true" data-lpignore="true" :list="autocompleteListId('person', 'aliases')"></label>
+            <label>{{ t('people.titleField') }}<input v-model="personDraft.title" data-bwignore="true" data-lpignore="true" :list="autocompleteListId('person', 'title')"></label>
+            <label>{{ t('people.suffix') }}<input v-model="personDraft.suffix" data-bwignore="true" data-lpignore="true" :list="autocompleteListId('person', 'suffix')"></label>
+            <label>{{ t('people.pronouns') }}<input v-model="personDraft.pronouns" data-bwignore="true" data-lpignore="true" :list="autocompleteListId('person', 'pronouns')"></label>
           </div></details>
           <fieldset><legend>{{ t('people.datesAndPlaces') }}</legend><div class="form-grid">
-            <label>{{ t('people.birthDate') }}<input v-model="personDraft.birthDate" :list="autocompleteListId('person', 'birthDate')" type="text" :placeholder="t('common.dateHint')"></label><label>{{ t('people.birthPlace') }}<input v-model="personDraft.birthPlace" :list="autocompleteListId('person', 'birthPlace')"></label>
-            <label>{{ t('people.deathDate') }}<input v-model="personDraft.deathDate" :list="autocompleteListId('person', 'deathDate')" type="text" :placeholder="t('common.dateHint')"></label><label>{{ t('people.deathPlace') }}<input v-model="personDraft.deathPlace" :list="autocompleteListId('person', 'deathPlace')"></label>
-            <label>{{ t('people.deathCause') }}<input v-model="personDraft.deathCause" :list="autocompleteListId('person', 'deathCause')"></label>
+            <label>{{ t('people.birthDate') }}<input v-model="personDraft.birthDate" data-bwignore="true" data-lpignore="true" :list="autocompleteListId('person', 'birthDate')" type="text" :placeholder="t('common.dateHint')"></label><label>{{ t('people.birthPlace') }}<input v-model="personDraft.birthPlace" data-bwignore="true" data-lpignore="true" :list="autocompleteListId('person', 'birthPlace')"></label>
+            <label>{{ t('people.deathDate') }}<input v-model="personDraft.deathDate" data-bwignore="true" data-lpignore="true" :list="autocompleteListId('person', 'deathDate')" type="text" :placeholder="t('common.dateHint')"></label><label>{{ t('people.deathPlace') }}<input v-model="personDraft.deathPlace" data-bwignore="true" data-lpignore="true" :list="autocompleteListId('person', 'deathPlace')"></label>
+            <label>{{ t('people.deathCause') }}<input v-model="personDraft.deathCause" data-bwignore="true" data-lpignore="true" :list="autocompleteListId('person', 'deathCause')"></label>
           </div></fieldset>
           <fieldset><legend>{{ t('people.background') }}</legend><div class="form-grid">
-            <label>{{ t('people.occupation') }}<input v-model="personDraft.occupation" :list="autocompleteListId('person', 'occupation')"></label><label>{{ t('people.nationality') }}<input v-model="personDraft.nationality" :list="autocompleteListId('person', 'nationality')"></label>
-            <label>{{ t('people.education') }}<input v-model="personDraft.education" :list="autocompleteListId('person', 'education')"></label><label>{{ t('people.religion') }}<input v-model="personDraft.religion" :list="autocompleteListId('person', 'religion')"></label>
+            <label>{{ t('people.occupation') }}<input v-model="personDraft.occupation" data-bwignore="true" data-lpignore="true" :list="autocompleteListId('person', 'occupation')"></label><label>{{ t('people.nationality') }}<input v-model="personDraft.nationality" data-bwignore="true" data-lpignore="true" :list="autocompleteListId('person', 'nationality')"></label>
+            <label>{{ t('people.education') }}<input v-model="personDraft.education" data-bwignore="true" data-lpignore="true" :list="autocompleteListId('person', 'education')"></label><label>{{ t('people.religion') }}<input v-model="personDraft.religion" data-bwignore="true" data-lpignore="true" :list="autocompleteListId('person', 'religion')"></label>
           </div></fieldset>
           <fieldset><legend>{{ t('people.sourcesAndCitations') }}</legend><label>{{ t('relationships.citations') }}<select v-model="personDraft.sourceIds" multiple size="3"><option v-for="source in sources" :key="source.id" :value="source.id">{{ source.title }}</option></select></label></fieldset>
-          <details><summary>{{ t('people.biography') }}, {{ t('people.notes') }}, {{ t('people.tags') }}</summary><label>{{ t('people.biography') }}<textarea v-model="personDraft.biography" rows="3" /></label><label>{{ t('people.notes') }}<textarea v-model="personDraft.notes" rows="3" /></label><div class="tag-field"><span>{{ t('people.tags') }}</span><TagInput v-model="personDraft.tags" :placeholder="t('people.tagPlaceholder')" :remove-label="removeTagLabel" :suggestions="recordAutocompleteValues(people, 'tags')" /></div></details>
+          <details><summary>{{ t('people.biography') }}, {{ t('people.notes') }}, {{ t('people.tags') }}</summary><label>{{ t('people.biography') }}<textarea v-model="personDraft.biography" data-bwignore="true" data-lpignore="true" rows="3" /></label><label>{{ t('people.notes') }}<textarea v-model="personDraft.notes" data-bwignore="true" data-lpignore="true" rows="3" /></label><div class="tag-field"><span>{{ t('people.tags') }}</span><TagInput v-model="personDraft.tags" :placeholder="t('people.tagPlaceholder')" :remove-label="removeTagLabel" :suggestions="recordAutocompleteValues(people, 'tags')" /></div></details>
           <CustomFieldEditor v-model:values="customValues" :fields="personFields" :records="people" list-id-prefix="person" :title="t('people.customFields')" />
           <datalist v-for="field in personAutocompleteFields" :id="autocompleteListId('person', field)" :key="field"><option v-for="value in recordAutocompleteValues(people, field)" :key="value" :value="value" /></datalist>
           <div class="modal-actions"><button type="button" @click="panel = null">{{ t('actions.cancel') }}</button><button class="primary" type="submit">{{ t('actions.save') }}</button></div>
         </form>
 
-        <form v-else-if="panel === 'relationship'" class="editor-form" @submit.prevent="saveRelationshipDraft" @keydown.enter="handleFormEnter">
+        <form v-else-if="panel === 'relationship'" class="editor-form" data-bwignore="true" data-lpignore="true" @submit.prevent="saveRelationshipDraft" @keydown.enter="handleFormEnter">
           <label><span>{{ t('relationships.source') }} <span class="required-marker" aria-hidden="true">*</span></span><select v-model="relationshipDraft.sourcePersonId" required><option v-for="person in people" :key="person.id" :value="person.id">{{ displayName(person) }}</option></select></label>
           <label><span>{{ t('relationships.target') }} <span class="required-marker" aria-hidden="true">*</span></span><select v-model="relationshipDraft.targetPersonId" required><option v-for="person in people.filter(item => item.id !== relationshipDraft.sourcePersonId)" :key="person.id" :value="person.id">{{ displayName(person) }}</option></select></label>
           <button class="text-button swap-people" type="button" :disabled="!relationshipDraft.sourcePersonId || !relationshipDraft.targetPersonId" @click="swapRelationshipPeople"><svg class="swap-people-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3l4 4-4 4"/><path d="M4 7h16"/><path d="M8 21l-4-4 4-4"/><path d="M20 17H4"/></svg>{{ t('relationships.swapPeople') }}</button>
           <label>{{ t('relationships.type') }}<select v-model="relationshipDraft.relationshipType"><option v-for="type in relationshipTypesByFrequency" :key="type" :value="type">{{ t(`relationships.${type}`) }}</option></select></label>
-          <label v-if="relationshipDraft.relationshipType === 'custom'"><span>{{ t('relationships.customType') }} <span class="required-marker" aria-hidden="true">*</span></span><input v-model="relationshipDraft.customType" pattern="[a-z][a-z0-9_]*" required></label>
-          <div class="form-grid"><label>{{ t('relationships.startDate') }}<input v-model="relationshipDraft.startDate" :list="autocompleteListId('relationship', 'startDate')" type="text" :placeholder="t('common.dateHint')"></label><label>{{ t('relationships.endDate') }}<input v-model="relationshipDraft.endDate" :list="autocompleteListId('relationship', 'endDate')" type="text" :placeholder="t('common.dateHint')"></label></div>
-          <label>{{ t('relationships.notes') }}<textarea v-model="relationshipDraft.notes" rows="3" /></label>
+          <label v-if="relationshipDraft.relationshipType === 'custom'"><span>{{ t('relationships.customType') }} <span class="required-marker" aria-hidden="true">*</span></span><input v-model="relationshipDraft.customType" data-bwignore="true" data-lpignore="true" pattern="[a-z][a-z0-9_]*" required></label>
+          <div class="form-grid"><label>{{ t('relationships.startDate') }}<input v-model="relationshipDraft.startDate" data-bwignore="true" data-lpignore="true" :list="autocompleteListId('relationship', 'startDate')" type="text" :placeholder="t('common.dateHint')"></label><label>{{ t('relationships.endDate') }}<input v-model="relationshipDraft.endDate" data-bwignore="true" data-lpignore="true" :list="autocompleteListId('relationship', 'endDate')" type="text" :placeholder="t('common.dateHint')"></label></div>
+          <label>{{ t('relationships.notes') }}<textarea v-model="relationshipDraft.notes" data-bwignore="true" data-lpignore="true" rows="3" /></label>
           <label>{{ t('relationships.citations') }}<select v-model="relationshipDraft.sourceIds" multiple size="3"><option v-for="source in sources" :key="source.id" :value="source.id">{{ source.title }}</option></select></label>
           <CustomFieldEditor v-model:values="relationshipCustomValues" :fields="relationshipFields" :records="relationships" list-id-prefix="relationship" :title="t('people.customFields')" />
           <datalist v-for="field in relationshipAutocompleteFields" :id="autocompleteListId('relationship', field)" :key="field"><option v-for="value in recordAutocompleteValues(relationships, field)" :key="value" :value="value" /></datalist>
           <div class="modal-actions"><button type="button" @click="panel = null">{{ t('actions.cancel') }}</button><button class="primary" type="submit">{{ t('actions.save') }}</button></div>
         </form>
 
-        <form v-else-if="panel === 'event'" class="editor-form" @submit.prevent="saveEventDraft" @keydown.enter="handleFormEnter">
-          <label><span>{{ t('events.titleField') }} <span class="required-marker" aria-hidden="true">*</span></span><input v-model="eventDraft.title" :list="autocompleteListId('event', 'title')" required></label>
+        <form v-else-if="panel === 'event'" class="editor-form" data-bwignore="true" data-lpignore="true" @submit.prevent="saveEventDraft" @keydown.enter="handleFormEnter">
+          <label><span>{{ t('events.titleField') }} <span class="required-marker" aria-hidden="true">*</span></span><input v-model="eventDraft.title" data-bwignore="true" data-lpignore="true" :list="autocompleteListId('event', 'title')" required></label>
           <label>{{ t('events.type') }}<select v-model="eventDraft.type"><option v-for="type in eventTypeLabels" :key="type" :value="type">{{ eventTypeLabel(type) }}</option></select></label>
-          <label v-if="eventDraft.type === 'custom'"><span>{{ t('events.customType') }} <span class="required-marker" aria-hidden="true">*</span></span><input v-model="eventDraft.customType" pattern="[a-z][a-z0-9_]*" required></label>
-          <div class="form-grid"><label>{{ t('events.date') }}<input v-model="eventDraft.date" :list="autocompleteListId('event', 'date')" type="text" :placeholder="t('common.dateHint')"></label><label>{{ t('events.place') }}<input v-model="eventDraft.place" :list="autocompleteListId('event', 'place')"></label></div>
+          <label v-if="eventDraft.type === 'custom'"><span>{{ t('events.customType') }} <span class="required-marker" aria-hidden="true">*</span></span><input v-model="eventDraft.customType" data-bwignore="true" data-lpignore="true" pattern="[a-z][a-z0-9_]*" required></label>
+          <div class="form-grid"><label>{{ t('events.date') }}<input v-model="eventDraft.date" data-bwignore="true" data-lpignore="true" :list="autocompleteListId('event', 'date')" type="text" :placeholder="t('common.dateHint')"></label><label>{{ t('events.place') }}<input v-model="eventDraft.place" data-bwignore="true" data-lpignore="true" :list="autocompleteListId('event', 'place')"></label></div>
           <label>{{ t('events.participants') }}<select v-model="eventDraft.personIds" multiple size="5"><option v-for="person in people" :key="person.id" :value="person.id">{{ displayName(person) }}</option></select></label>
           <label>{{ t('events.description') }}<textarea v-model="eventDraft.description" rows="3" /></label>
           <label>{{ t('events.citations') }}<select v-model="eventDraft.sourceIds" multiple size="3"><option v-for="source in sources" :key="source.id" :value="source.id">{{ source.title }}</option></select></label>
@@ -1159,18 +1159,18 @@ onBeforeUnmount(() => {
           <div class="modal-actions"><button type="button" @click="panel = null">{{ t('actions.cancel') }}</button><button class="primary" type="submit">{{ t('actions.save') }}</button></div>
         </form>
 
-        <form v-else-if="panel === 'source'" class="editor-form" @submit.prevent="saveSourceDraft" @keydown.enter="handleFormEnter">
-          <label><span>{{ t('sources.titleField') }} <span class="required-marker" aria-hidden="true">*</span></span><input v-model="sourceDraft.title" :list="autocompleteListId('source', 'title')" required></label><div class="form-grid"><label>{{ t('sources.author') }}<input v-model="sourceDraft.author" :list="autocompleteListId('source', 'author')"></label><label>{{ t('sources.publication') }}<input v-model="sourceDraft.publication" :list="autocompleteListId('source', 'publication')"></label></div>
-          <label>{{ t('sources.url') }}<input v-model="sourceDraft.url" :list="autocompleteListId('source', 'url')" type="url"></label><label>{{ t('sources.reference') }}<input v-model="sourceDraft.archiveReference" :list="autocompleteListId('source', 'archiveReference')"></label><label>{{ t('sources.notes') }}<textarea v-model="sourceDraft.notes" rows="3" /></label>
+        <form v-else-if="panel === 'source'" class="editor-form" data-bwignore="true" data-lpignore="true" @submit.prevent="saveSourceDraft" @keydown.enter="handleFormEnter">
+          <label><span>{{ t('sources.titleField') }} <span class="required-marker" aria-hidden="true">*</span></span><input v-model="sourceDraft.title" data-bwignore="true" data-lpignore="true" :list="autocompleteListId('source', 'title')" required></label><div class="form-grid"><label>{{ t('sources.author') }}<input v-model="sourceDraft.author" data-bwignore="true" data-lpignore="true" :list="autocompleteListId('source', 'author')"></label><label>{{ t('sources.publication') }}<input v-model="sourceDraft.publication" data-bwignore="true" data-lpignore="true" :list="autocompleteListId('source', 'publication')"></label></div>
+          <label>{{ t('sources.url') }}<input v-model="sourceDraft.url" data-bwignore="true" data-lpignore="true" :list="autocompleteListId('source', 'url')" type="url"></label><label>{{ t('sources.reference') }}<input v-model="sourceDraft.archiveReference" data-bwignore="true" data-lpignore="true" :list="autocompleteListId('source', 'archiveReference')"></label><label>{{ t('sources.notes') }}<textarea v-model="sourceDraft.notes" data-bwignore="true" data-lpignore="true" rows="3" /></label>
           <datalist v-for="field in sourceAutocompleteFields" :id="autocompleteListId('source', field)" :key="field"><option v-for="value in recordAutocompleteValues(sources, field)" :key="value" :value="value" /></datalist>
           <div class="modal-actions"><button type="button" @click="panel = null">{{ t('actions.cancel') }}</button><button class="primary" type="submit">{{ t('actions.save') }}</button></div>
         </form>
 
-        <form v-else class="editor-form" @submit.prevent="saveFieldDraft" @keydown.enter="handleFormEnter">
-          <label><span>{{ t('custom.name') }} <span class="required-marker" aria-hidden="true">*</span></span><input v-model="fieldDraft.name" :list="autocompleteListId('custom-definition', 'name')" required></label><label><span>{{ t('custom.key') }} <span class="required-marker" aria-hidden="true">*</span></span><input v-model="fieldDraft.key" :list="autocompleteListId('custom-definition', 'key')" pattern="[a-z][a-z0-9_]*" required></label>
+        <form v-else class="editor-form" data-bwignore="true" data-lpignore="true" @submit.prevent="saveFieldDraft" @keydown.enter="handleFormEnter">
+          <label><span>{{ t('custom.name') }} <span class="required-marker" aria-hidden="true">*</span></span><input v-model="fieldDraft.name" data-bwignore="true" data-lpignore="true" :list="autocompleteListId('custom-definition', 'name')" required></label><label><span>{{ t('custom.key') }} <span class="required-marker" aria-hidden="true">*</span></span><input v-model="fieldDraft.key" data-bwignore="true" data-lpignore="true" :list="autocompleteListId('custom-definition', 'key')" pattern="[a-z][a-z0-9_]*" required></label>
           <div class="form-grid"><label>{{ t('custom.target') }}<select v-model="fieldDraft.target"><option value="person">{{ t('people.title') }}</option><option value="relationship">{{ t('relationships.title') }}</option><option value="event">{{ t('events.title') }}</option><option value="media">{{ t('media.title') }}</option></select></label>
             <label>{{ t('custom.type') }}<select v-model="fieldDraft.type"><option v-for="type in ['text', 'long_text', 'number', 'date', 'boolean', 'choice', 'multi_choice', 'url']" :key="type" :value="type">{{ t(`custom.${type}`) }}</option></select></label></div>
-          <label v-if="fieldDraft.type === 'choice' || fieldDraft.type === 'multi_choice'">{{ t('custom.choices') }}<input v-model="fieldDraft.options" :list="autocompleteListId('custom-definition', 'options')"></label><label>{{ t('custom.description') }}<input v-model="fieldDraft.description" :list="autocompleteListId('custom-definition', 'description')"></label>
+          <label v-if="fieldDraft.type === 'choice' || fieldDraft.type === 'multi_choice'">{{ t('custom.choices') }}<input v-model="fieldDraft.options" data-bwignore="true" data-lpignore="true" :list="autocompleteListId('custom-definition', 'options')"></label><label>{{ t('custom.description') }}<input v-model="fieldDraft.description" data-bwignore="true" data-lpignore="true" :list="autocompleteListId('custom-definition', 'description')"></label>
           <datalist v-for="field in customDefinitionAutocompleteFields" :id="autocompleteListId('custom-definition', field)" :key="field"><option v-for="value in recordAutocompleteValues(customFields, field)" :key="value" :value="value" /></datalist>
           <label class="required-toggle"><input v-model="fieldDraft.required" type="checkbox">{{ t('custom.required') }}</label>
           <div class="modal-actions"><button type="button" @click="panel = null">{{ t('actions.cancel') }}</button><button class="primary" type="submit">{{ t('actions.save') }}</button></div>
