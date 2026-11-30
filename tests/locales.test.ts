@@ -26,4 +26,9 @@ describe('locale messages', () => {
       expect(placeholders(read(uk))).toEqual(placeholders(read(en)))
     }
   })
+
+  it('does not append "для" to Ukrainian relationship labels', () => {
+    const relationshipLabels = Object.values(uk.relationships)
+    expect(relationshipLabels.filter(label => label.endsWith(' для'))).toEqual([])
+  })
 })
