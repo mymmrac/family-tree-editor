@@ -1,7 +1,12 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 
-const props = defineProps<{ modelValue: string[]; placeholder: string; removeLabel: (tag: string) => string }>()
+const props = defineProps<{
+  modelValue: string[]
+  placeholder: string
+  removeLabel: (tag: string) => string
+  suggestions: string[]
+}>()
 const emit = defineEmits<{ (event: 'update:modelValue', tags: string[]): void }>()
 const tags = computed(() => props.modelValue)
 const draft = ref('')
@@ -38,7 +43,10 @@ function removeTag(tagToRemove: string): void {
       {{ tag }}
       <button type="button" :aria-label="removeLabel(tag)" @click="removeTag(tag)">×</button>
     </span>
-    <input v-model="draft" :placeholder="placeholder" @keydown="handleKeydown" @blur="addTags">
+    <input v-model="draft" list="person-tag-autocomplete" :placeholder="placeholder" @keydown="handleKeydown" @blur="addTags">
+    <datalist id="person-tag-autocomplete">
+      <option v-for="suggestion in suggestions" :key="suggestion" :value="suggestion" />
+    </datalist>
   </div>
 </template>
 
