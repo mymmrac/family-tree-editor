@@ -143,6 +143,8 @@ export default {
         step_sibling_sister: "Зведена сестра",
         step_sibling_brother: "Зведений брат",
         spouse: "Чоловік / дружина",
+        spouse_wife: "Дружина",
+        spouse_husband: "Чоловік",
         former_spouse: "Колишній чоловік / дружина",
         partner: "Партнер для",
         custom: "Власний зв’язок",

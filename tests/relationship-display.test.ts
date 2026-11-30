@@ -40,4 +40,13 @@ describe('relationship display', () => {
   ])('uses a gendered sibling label when available', (type, gender, labelKey) => {
     expect(relationshipDisplayKey(relationship(type), 'child', gender as Person['gender'])).toBe(labelKey)
   })
+
+  it.each([
+    ['female', 'spouse_wife'],
+    ['male', 'spouse_husband'],
+    [undefined, undefined],
+    ['other', undefined]
+  ])('uses a gendered spouse label when available', (gender, labelKey) => {
+    expect(relationshipDisplayKey(relationship('spouse'), 'child', gender as Person['gender'])).toBe(labelKey)
+  })
 })

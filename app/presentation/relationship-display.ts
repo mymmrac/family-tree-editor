@@ -34,5 +34,10 @@ export function relationshipDisplayKey(
     return `${relationship.relationshipType}_${relatedRole}`
   }
 
+  if (relationship.relationshipType === 'spouse') {
+    const relatedRole = genderedRole(relatedPersonGender, 'wife', 'husband', 'spouse')
+    return relatedRole === 'spouse' ? undefined : `spouse_${relatedRole}`
+  }
+
   return undefined
 }
