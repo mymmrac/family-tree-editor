@@ -534,9 +534,11 @@ function chooseEdgeHandles(
 
 function familyTreeEdgeRoutes(
   relationships: Relationship[], positions: Map<string, XYPosition>
-): Map<string, { sourceHandle: HandleSide; targetHandle: HandleSide; offset?: number; routeY?: number }> {
+): Map<string, { sourceHandle: HandleSide; targetHandle: HandleSide; offset?: number; routeX?: number; routeY?: number }> {
   const generationLanes = new Map<number, number>()
-  const routes = new Map<string, { sourceHandle: HandleSide; targetHandle: HandleSide; offset?: number; routeY?: number }>()
+  const adjacentGapCounts = new Map<string, number>()
+  const adjacentGapLanes = new Map<string, number>()
+  const routes = new Map<string, { sourceHandle: HandleSide; targetHandle: HandleSide; offset?: number; routeX?: number; routeY?: number }>()
   const { topRouteY, bottomRouteY } = [...positions.values()].reduce((bounds, position) => ({
     topRouteY: Math.min(bounds.topRouteY, position.y),
     bottomRouteY: Math.max(bounds.bottomRouteY, position.y)
@@ -544,6 +546,18 @@ function familyTreeEdgeRoutes(
   const topRoute = topRouteY - 48
   const bottomRoute = bottomRouteY + nodeHeight + 48
   let longRouteCount = 0
+
+  for (const relationship of relationships) {
+    const sourcePosition = positions.get(relationship.sourcePersonId)
+    const targetPosition = positions.get(relationship.targetPersonId)
+    if (!sourcePosition || !targetPosition) continue
+
+    const generationDistance = Math.abs(targetPosition.x - sourcePosition.x)
+    if (generationDistance === 0 || generationDistance > 300) continue
+
+    const gapKey = `${Math.min(sourcePosition.x, targetPosition.x)}:${Math.max(sourcePosition.x, targetPosition.x)}`
+    adjacentGapCounts.set(gapKey, (adjacentGapCounts.get(gapKey) || 0) + 1)
+  }
 
   for (const relationship of relationships) {
     const sourcePosition = positions.get(relationship.sourcePersonId)
@@ -565,7 +579,17 @@ function familyTreeEdgeRoutes(
           routeY: lane % 2 === 0 ? topRoute - laneOffset : bottomRoute + laneOffset
         })
       } else {
-        routes.set(relationship.id, route)
+        const gapKey = `${Math.min(sourcePosition.x, targetPosition.x)}:${Math.max(sourcePosition.x, targetPosition.x)}`
+        const lane = adjacentGapLanes.get(gapKey) || 0
+        adjacentGapLanes.set(gapKey, lane + 1)
+        const laneCount = Math.min(adjacentGapCounts.get(gapKey) || 1, 3)
+        const gapStart = Math.min(sourcePosition.x, targetPosition.x) + nodeWidth
+        const gapWidth = Math.max(sourcePosition.x, targetPosition.x) - gapStart
+
+        routes.set(relationship.id, {
+          ...route,
+          routeX: gapStart + gapWidth * ((lane % laneCount) + 1) / (laneCount + 1)
+        })
       }
 
       continue
@@ -639,12 +663,15 @@ export function toFamilyGraph(
           sourceHandle: familyTreeRoute.sourceHandle,
           targetHandle: familyTreeRoute.targetHandle,
           ...(familyTreeRoute.offset === undefined ? {} : { pathOptions: { offset: familyTreeRoute.offset } }),
-          ...(familyTreeRoute.routeY === undefined ? {} : {
-            data: { routeY: familyTreeRoute.routeY }
+          ...(familyTreeRoute.routeX === undefined && familyTreeRoute.routeY === undefined ? {} : {
+            data: {
+              ...(familyTreeRoute.routeX === undefined ? {} : { routeX: familyTreeRoute.routeX }),
+              ...(familyTreeRoute.routeY === undefined ? {} : { routeY: familyTreeRoute.routeY })
+            }
           })
         } : {}),
         label: relationshipLabel(relationship.relationshipType),
-        type: familyTreeRoute?.routeY === undefined ? 'smoothstep' : 'family-tree',
+        type: familyTreeRoute?.routeX === undefined && familyTreeRoute?.routeY === undefined ? 'smoothstep' : 'family-tree',
         animated: false,
         style: { ...relationshipStyles[relationship.relationshipType]?.style, stroke: edgeColor },
         ...(relationshipStyles[relationship.relationshipType]?.directed === false

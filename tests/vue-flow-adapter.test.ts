@@ -313,7 +313,9 @@ describe('Vue Flow presentation adapter', () => {
 
     expect(positions.get(personIds.sibling)?.x).toBeGreaterThan(positions.get(personIds.parent)!.x)
     expect(positions.get(personIds.sibling)?.x).toBeLessThan(positions.get(personIds.grandchild)!.x)
-    expect(adjacentEdge).toMatchObject({ sourceHandle: 'right', targetHandle: 'left', type: 'smoothstep' })
+    expect(adjacentEdge).toMatchObject({ sourceHandle: 'right', targetHandle: 'left', type: 'family-tree' })
+    expect(adjacentEdge?.data?.routeX).toBeGreaterThan(positions.get(personIds.parent)!.x + 220)
+    expect(adjacentEdge?.data?.routeX).toBeLessThan(positions.get(personIds.child)!.x)
     expect(skippedGenerationEdge).toMatchObject({ sourceHandle: 'right', targetHandle: 'left', type: 'family-tree' })
     expect(skippedGenerationEdge?.data?.routeY).toBeLessThan(Math.min(...[...positions.values()].map(position => position.y)))
     expect(reverseSkippedGenerationEdge).toMatchObject({ sourceHandle: 'left', targetHandle: 'right', type: 'family-tree' })
@@ -322,6 +324,37 @@ describe('Vue Flow presentation adapter', () => {
       .toBe('M 220 32 H 244 V -80 H 796 V 32 H 820')
     expect(familyTreeEdgePath(820, 32, 220, 32, 'left', 'right', 500))
       .toBe('M 820 32 H 796 V 500 H 244 V 32 H 220')
+    expect(familyTreeEdgePath(220, 32, 300, 120, 'right', 'left', undefined, 260))
+      .toBe('M 220 32 H 260 V 120 H 300')
+  })
+
+  it('distributes adjacent-generation edges across lanes in their generation gap', () => {
+    const personIds = {
+      parent: '30000000-0000-4000-8000-000000000070',
+      childA: '30000000-0000-4000-8000-000000000071',
+      childB: '30000000-0000-4000-8000-000000000072',
+      childC: '30000000-0000-4000-8000-000000000073',
+      childD: '30000000-0000-4000-8000-000000000074',
+      childE: '30000000-0000-4000-8000-000000000075'
+    }
+    const people = Object.entries(personIds).map(([givenName, id]) =>
+      personSchema.parse({ id, treeId, givenName, ...metadata() }))
+    const relationships = Object.entries(personIds).slice(1).map(([, targetPersonId], index) => relationshipSchema.parse({
+      id: `30000000-0000-4000-8000-${String(index + 70).padStart(12, '0')}`,
+      treeId,
+      relationshipType: 'biological_parent',
+      sourcePersonId: personIds.parent,
+      targetPersonId,
+      ...metadata()
+    }))
+    const graph = toFamilyGraph(people, relationships, [], undefined, undefined, '', {}, true, 0, 'family-tree')
+    const positions = new Map(graph.nodes.map(node => [node.id, node.position]))
+    const edgeRoutes = graph.edges.map(edge => edge.data?.routeX)
+    const gapStart = positions.get(personIds.parent)!.x + 220
+    const gapEnd = positions.get(personIds.childA)!.x
+
+    expect(new Set(edgeRoutes).size).toBe(3)
+    expect(edgeRoutes.every(routeX => routeX! > gapStart && routeX! < gapEnd)).toBe(true)
   })
 
   it('groups recorded spouse pairs and gives same-generation relationships separate edge lanes', () => {

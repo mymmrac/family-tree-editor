@@ -42,6 +42,7 @@ Use a force-directed layout by default.
 - Keep connected people relatively close.
 - Minimize node overlap and edge crossings.
 - Select edge connection points from the four sides of each node based on the current layout, preferring clear paths and fewer crossings.
+- In horizontal family-tree layouts, distribute cross-generation edges across available gap lanes; route edges that skip generations outside the node columns.
 - Avoid continuously moving nodes after the layout settles.
 - Preserve manually adjusted node positions.
 - Place newly created nodes near their connected people.

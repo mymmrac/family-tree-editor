@@ -196,9 +196,9 @@ function familyTreePath(edge: {
   targetY: number
   sourcePosition: Position
   targetPosition: Position
-  data?: { routeY?: number }
+  data?: { routeX?: number; routeY?: number }
 }): string {
-  if (edge.data?.routeY === undefined) return ''
+  if (edge.data?.routeX === undefined && edge.data?.routeY === undefined) return ''
 
   return familyTreeEdgePath(
     edge.sourceX,
@@ -207,7 +207,8 @@ function familyTreePath(edge: {
     edge.targetY,
     edge.sourcePosition === Position.Right ? 'right' : 'left',
     edge.targetPosition === Position.Right ? 'right' : 'left',
-    edge.data.routeY
+    edge.data.routeY,
+    edge.data.routeX
   )
 }
 </script>
@@ -252,8 +253,8 @@ function familyTreePath(edge: {
           :id="edge.id"
           :path="familyTreePath(edge)"
           :label="edge.label"
-          :label-x="(edge.sourceX + edge.targetX) / 2"
-          :label-y="edge.data.routeY - 12"
+          :label-x="edge.data.routeX ?? (edge.sourceX + edge.targetX) / 2"
+          :label-y="edge.data.routeY !== undefined ? edge.data.routeY - 12 : (edge.sourceY + edge.targetY) / 2 - 12"
           :marker-start="edge.markerStart"
           :marker-end="edge.markerEnd"
           :interaction-width="edge.interactionWidth"
