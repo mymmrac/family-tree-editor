@@ -151,7 +151,7 @@ const eventTypeLabels = ['birth', 'death', 'marriage', 'adoption', 'baptism', 'e
 const genderOptions = genderValues
 
 function displayName(person: Person): string {
-  return [person.preferredName || person.givenName, person.familyName].filter(Boolean).join(' ') || t('common.unnamedPerson')
+  return [person.givenName, person.familyName].filter(Boolean).join(' ') || t('common.unnamedPerson')
 }
 
 function relationshipTypeLabel(type: string): string {
@@ -932,7 +932,7 @@ onBeforeUnmount(() => {
           <p v-if="!people.length" class="muted">{{ t('people.empty') }}</p>
           <p v-else-if="!visiblePeople.length" class="muted">{{ t('visualizer.noResults') }}</p>
           <button v-for="person in visiblePeoplePage" :key="person.id" class="person-row" :class="{ selected: person.id === selectedPersonId }" @click="selectVisualizerPerson(person.id)">
-            <span class="avatar">{{ (person.preferredName || person.givenName || '?').slice(0, 1).toLocaleUpperCase(locale) }}</span>
+            <span class="avatar">{{ (person.givenName || '?').slice(0, 1).toLocaleUpperCase(locale) }}</span>
             <span class="person-row-copy"><strong>{{ displayName(person) }}</strong><small>{{ personLifeDates(person) || person.occupation || ' ' }}</small></span>
           </button>
           <button v-if="visiblePeople.length > peopleDisplayLimit" class="load-more" @click="loadMorePeople">{{ t('people.loadMore', { count: Math.min(visiblePeople.length - peopleDisplayLimit, 200) }) }}</button>

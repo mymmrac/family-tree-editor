@@ -525,7 +525,7 @@ export function toFamilyGraph(
   relationships: Relationship[],
   hiddenTypes: string[] = [],
   relationshipLabel: (type: string) => string = type => type.replaceAll('_', ' '),
-  personLabel: (person: Person) => string = person => [person.preferredName || person.givenName, person.familyName].filter(Boolean).join(' ') || 'Unnamed person',
+  personLabel: (person: Person) => string = person => [person.givenName, person.familyName].filter(Boolean).join(' ') || 'Unnamed person',
   selectedPersonId = '',
   positions: Record<string, XYPosition> = {},
   showIsolatedPeople = true,

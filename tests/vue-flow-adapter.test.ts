@@ -15,7 +15,7 @@ function metadata() {
 describe('Vue Flow presentation adapter', () => {
   it('maps domain relationships and applies visual filters without changing domain records', () => {
     const people = [
-      personSchema.parse({ id: personOneId, treeId, givenName: 'Ada', middleName: 'Augusta', familyName: 'Lovelace', gender: 'female', livingStatus: 'deceased', ...metadata() }),
+      personSchema.parse({ id: personOneId, treeId, givenName: 'Ada', middleName: 'Augusta', familyName: 'Lovelace', preferredName: 'Augusta', gender: 'female', livingStatus: 'deceased', ...metadata() }),
       personSchema.parse({ id: personTwoId, treeId, givenName: 'Grace', gender: 'male', livingStatus: 'living', ...metadata() })
     ]
     const relationship = relationshipSchema.parse({
