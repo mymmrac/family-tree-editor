@@ -951,12 +951,13 @@ onBeforeUnmount(() => {
         <aside class="details-panel" :aria-label="t('people.title')">
           <template v-if="selectedPerson">
             <div class="detail-heading"><div><p class="eyebrow">{{ t('people.title') }}</p><h1>{{ displayName(selectedPerson) }}</h1></div><div class="compact-actions"><button :aria-label="t('actions.edit')" @click="openPerson(selectedPerson)">✎</button><button :aria-label="t('actions.delete')" @click="deleteSelectedPerson">×</button></div></div>
-            <p v-if="selectedPerson.birthPlace" class="detail-line"><strong>{{ t('people.birthPlace') }}:</strong> {{ selectedPerson.birthPlace }}</p>
-            <p v-if="selectedPerson.deathDate || selectedPerson.deathPlace" class="detail-line"><span v-if="selectedPerson.deathDate"><strong>{{ t('people.deathDate') }}:</strong> {{ displayDate(selectedPerson.deathDate) }}</span><span v-if="selectedPerson.deathDate && selectedPerson.deathPlace"> · </span><span v-if="selectedPerson.deathPlace"><strong>{{ t('people.deathPlace') }}:</strong> {{ selectedPerson.deathPlace }}</span></p>
+            <p v-if="selectedPerson.deathPlace" class="detail-line"><strong>{{ t('people.deathPlace') }}:</strong> {{ selectedPerson.deathPlace }}</p>
             <dl class="person-facts">
               <div v-if="selectedPerson.preferredName && selectedPerson.preferredName !== selectedPerson.givenName"><dt>{{ t('people.givenName') }}</dt><dd>{{ selectedPerson.givenName }}</dd></div>
               <div v-if="selectedPerson.middleName"><dt>{{ t('people.middleName') }}</dt><dd>{{ selectedPerson.middleName }}</dd></div>
               <div v-if="selectedPerson.birthDate"><dt>{{ t('people.birthDate') }}</dt><dd>{{ displayDate(selectedPerson.birthDate) }}</dd></div>
+              <div v-if="selectedPerson.birthPlace"><dt>{{ t('people.birthPlace') }}</dt><dd>{{ selectedPerson.birthPlace }}</dd></div>
+              <div v-if="selectedPerson.deathDate"><dt>{{ t('people.deathDate') }}</dt><dd>{{ displayDate(selectedPerson.deathDate) }}</dd></div>
               <div v-if="selectedPerson.birthName"><dt>{{ t('people.birthName') }}</dt><dd>{{ selectedPerson.birthName }}</dd></div>
               <div v-if="selectedPerson.preferredName"><dt>{{ t('people.preferredName') }}</dt><dd>{{ selectedPerson.preferredName }}</dd></div>
               <div v-if="selectedPerson.aliases.length"><dt>{{ t('people.aliases') }}</dt><dd>{{ selectedPerson.aliases.join(', ') }}</dd></div>
