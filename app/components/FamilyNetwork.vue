@@ -2,9 +2,10 @@
 import { Background } from '@vue-flow/background'
 import { Controls } from '@vue-flow/controls'
 import { MiniMap } from '@vue-flow/minimap'
-import { Handle, Position, VueFlow, type Connection, type Node, type NodeMouseEvent, type VueFlowStore, type XYPosition } from '@vue-flow/core'
+import { BaseEdge, Handle, Position, VueFlow, type Connection, type Node, type NodeMouseEvent, type VueFlowStore, type XYPosition } from '@vue-flow/core'
 import { computed, nextTick, ref, watch } from 'vue'
 import type { Person, Relationship } from '../domain/family'
+import { familyTreeEdgePath } from '../presentation/family-tree-edge'
 import { toFamilyGraph } from '../presentation/vue-flow-adapter'
 
 const props = defineProps<{
@@ -187,6 +188,28 @@ function livingStatusSymbol(status: string): string {
   if (status === 'deceased') return '†'
   return '?'
 }
+
+function familyTreePath(edge: {
+  sourceX: number
+  sourceY: number
+  targetX: number
+  targetY: number
+  sourcePosition: Position
+  targetPosition: Position
+  data?: { routeY?: number }
+}): string {
+  if (edge.data?.routeY === undefined) return ''
+
+  return familyTreeEdgePath(
+    edge.sourceX,
+    edge.sourceY,
+    edge.targetX,
+    edge.targetY,
+    edge.sourcePosition === Position.Right ? 'right' : 'left',
+    edge.targetPosition === Position.Right ? 'right' : 'left',
+    edge.data.routeY
+  )
+}
 </script>
 
 <template>
@@ -224,6 +247,19 @@ function livingStatusSymbol(status: string): string {
       @pane-click="deselectNode"
       @pane-context-menu="openContextMenu"
     >
+      <template #edge-family-tree="edge">
+        <BaseEdge
+          :id="edge.id"
+          :path="familyTreePath(edge)"
+          :label="edge.label"
+          :label-x="(edge.sourceX + edge.targetX) / 2"
+          :label-y="edge.data.routeY - 12"
+          :marker-start="edge.markerStart"
+          :marker-end="edge.markerEnd"
+          :interaction-width="edge.interactionWidth"
+          :style="edge.style"
+        />
+      </template>
       <template #node-default="{ data }">
         <Handle id="top" type="target" :position="Position.Top" />
         <Handle id="left" type="target" :position="Position.Left" />

@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Horizontal tree · edge routing studies</title>
+  <style>
+    :root { color-scheme: dark; --bg: #000; --surface: #101010; --raised: #1d1d1d; --text: #e8e8e8; --muted: #999; --white: #fff; --accent: #60a5fa; --route: #f472b6; --line: #444; --border: #303030; font: 14px/1.45 Inter, system-ui, sans-serif; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--text); }
+    main { width: min(1120px, calc(100% - 40px)); margin: 32px auto 80px; }
+    h1 { margin: 0; color: var(--white); font-size: 30px; font-weight: 550; }
+    .intro { max-width: 760px; margin: 8px 0 20px; color: var(--muted); }
+    .frame { border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+    .toolbar { display: flex; gap: 8px; padding: 12px; overflow-x: auto; border-bottom: 1px solid var(--border); }
+    button { flex: 0 0 auto; padding: 7px 12px; border: 1px solid var(--border); border-radius: 999px; background: transparent; color: var(--muted); font: inherit; cursor: pointer; }
+    button.active { background: var(--raised); color: var(--white); }
+    .study { display: none; padding: 20px; }
+    .study.active { display: block; }
+    .study h2 { margin: 0 0 4px; color: var(--white); font-size: 18px; font-weight: 550; }
+    .study p { margin: 0 0 16px; color: var(--muted); }
+    .diagram { position: relative; min-width: 680px; height: 390px; overflow: auto; border: 1px solid var(--border); border-radius: 9px; background: #070707; }
+    .columns { position: absolute; inset: 34px 30px 34px; display: grid; grid-template-columns: repeat(4, 150px); justify-content: space-between; }
+    .generation { position: relative; z-index: 1; display: flex; flex-direction: column; justify-content: space-around; gap: 18px; }
+    .generation h3 { position: absolute; top: -23px; width: 100%; margin: 0; color: var(--muted); font-size: 11px; font-weight: 500; text-align: center; }
+    .person { display: grid; min-height: 54px; align-content: center; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
+    .person strong { color: var(--white); font-weight: 550; }
+    .person small { color: var(--muted); }
+    svg { position: absolute; z-index: 2; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+    path { fill: none; stroke: var(--route); stroke-width: 2.5; vector-effect: non-scaling-stroke; }
+    path.secondary { stroke: #8b5cf6; stroke-dasharray: 6 5; }
+    .arrow { fill: var(--route); }
+    .obstacle { fill: #f87171; }
+    .callout { position: absolute; z-index: 3; right: 12px; bottom: 10px; color: var(--muted); font-size: 11px; }
+    .caption { padding: 13px 16px; border-top: 1px solid var(--border); color: var(--muted); }
+    .caption strong { color: var(--white); font-weight: 550; }
+    @media (max-width: 680px) { main { width: calc(100% - 24px); margin-top: 20px; } .study { padding: 12px; } .diagram { min-width: 640px; } }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Horizontal tree: relationship routes</h1>
+    <p class="intro">The pink directed edge connects two different generations. Compare how it exits the source generation, avoids people, and approaches its target. The long purple edge shows the challenge of skipping a generation.</p>
+    <section class="frame" aria-label="Relationship edge routing options">
+      <nav class="toolbar" aria-label="Routing options">
+        <button class="active" data-study="gaps">A · Generation gaps</button>
+        <button data-study="perimeter">B · Outer perimeter</button>
+        <button data-study="hybrid">C · Hybrid detours</button>
+      </nav>
+      <section class="study active" id="gaps">
+        <h2>Generation-gap routes</h2>
+        <p>Leave and enter through the column sides; route in the open space between endpoint generations.</p>
+        <div class="diagram">
+          <div class="columns">
+            <div class="generation"><h3>Earlier generation</h3><div class="person"><strong>Parent A</strong><small>source</small></div><div class="person"><strong>Parent B</strong><small>same generation</small></div></div>
+            <div class="generation"><h3>Current generation</h3><div class="person"><strong>Person A</strong><small>target</small></div><div class="person"><strong>Person B</strong><small>in the column</small></div><div class="person"><strong>Person C</strong><small>in the column</small></div></div>
+            <div class="generation"><h3>Next generation</h3><div class="person"><strong>Child A</strong><small>intermediate</small></div><div class="person"><strong>Child B</strong><small>intermediate</small></div></div>
+            <div class="generation"><h3>Later generation</h3><div class="person"><strong>Grandchild</strong><small>long-link target</small></div></div>
+          </div>
+          <svg viewBox="0 0 1000 390" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M174 116 H235 V116 H302"/><path class="arrow" d="M302 116 l-9 -5 v10 z"/>
+            <path class="secondary" d="M174 116 H210 V342 H830 V293 H860"/><path d="M860 293 l-9 -5 v10 z"/>
+            <circle class="obstacle" cx="526" cy="200" r="5"/>
+          </svg>
+          <span class="callout">The long purple route crosses an occupied intermediate column.</span>
+        </div>
+      </section>
+      <section class="study" id="perimeter">
+        <h2>Outer-perimeter routes</h2>
+        <p>Every cross-generation edge travels outside all generation columns before approaching its target.</p>
+        <div class="diagram">
+          <div class="columns">
+            <div class="generation"><h3>Earlier generation</h3><div class="person"><strong>Parent A</strong><small>source</small></div><div class="person"><strong>Parent B</strong><small>same generation</small></div></div>
+            <div class="generation"><h3>Current generation</h3><div class="person"><strong>Person A</strong><small>target</small></div><div class="person"><strong>Person B</strong><small>in the column</small></div><div class="person"><strong>Person C</strong><small>in the column</small></div></div>
+            <div class="generation"><h3>Next generation</h3><div class="person"><strong>Child A</strong><small>intermediate</small></div><div class="person"><strong>Child B</strong><small>intermediate</small></div></div>
+            <div class="generation"><h3>Later generation</h3><div class="person"><strong>Grandchild</strong><small>long-link target</small></div></div>
+          </div>
+          <svg viewBox="0 0 1000 390" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M174 116 H186 V24 H288 V116 H302"/><path class="arrow" d="M302 116 l-9 -5 v10 z"/>
+            <path class="secondary" d="M174 116 H194 V18 H824 V293 H860"/><path class="arrow" d="M860 293 l-9 -5 v10 z"/>
+            <path d="M174 116 H188 V367 H830 V293 H860"/><path class="arrow" d="M860 293 l-9 -5 v10 z"/>
+          </svg>
+          <span class="callout">Clear of people; longer paths can add visual clutter.</span>
+        </div>
+      </section>
+      <section class="study" id="hybrid">
+        <h2>Hybrid generation gaps and detours</h2>
+        <p>Use a short route through the open gap for adjacent generations; detour around the tree only when intermediate columns are occupied.</p>
+        <div class="diagram">
+          <div class="columns">
+            <div class="generation"><h3>Earlier generation</h3><div class="person"><strong>Parent A</strong><small>source</small></div><div class="person"><strong>Parent B</strong><small>same generation</small></div></div>
+            <div class="generation"><h3>Current generation</h3><div class="person"><strong>Person A</strong><small>target</small></div><div class="person"><strong>Person B</strong><small>in the column</small></div><div class="person"><strong>Person C</strong><small>in the column</small></div></div>
+            <div class="generation"><h3>Next generation</h3><div class="person"><strong>Child A</strong><small>intermediate</small></div><div class="person"><strong>Child B</strong><small>intermediate</small></div></div>
+            <div class="generation"><h3>Later generation</h3><div class="person"><strong>Grandchild</strong><small>long-link target</small></div></div>
+          </div>
+          <svg viewBox="0 0 1000 390" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M174 116 H235 V116 H302"/><path class="arrow" d="M302 116 l-9 -5 v10 z"/>
+            <path class="secondary" d="M174 116 H194 V18 H824 V293 H860"/><path class="arrow" d="M860 293 l-9 -5 v10 z"/>
+            <circle class="obstacle" cx="526" cy="200" r="5"/>
+          </svg>
+          <span class="callout">Short for adjacent columns, clear for long links.</span>
+        </div>
+      </section>
+      <div class="caption"><strong>All options preserve the recorded relationship direction.</strong> The choice is how to keep cross-generation lines outside people while balancing short paths against visual clutter.</div>
+    </section>
+  </main>
+  <script>
+    const buttons = [...document.querySelectorAll('[data-study]')]
+    const studies = [...document.querySelectorAll('.study')]
+    for (const button of buttons) button.addEventListener('click', () => {
+      for (const item of buttons) item.classList.toggle('active', item === button)
+      for (const study of studies) study.classList.toggle('active', study.id === button.dataset.study)
+    })
+  </script>
+</body>
+</html>

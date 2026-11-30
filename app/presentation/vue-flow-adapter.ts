@@ -534,14 +534,42 @@ function chooseEdgeHandles(
 
 function familyTreeEdgeRoutes(
   relationships: Relationship[], positions: Map<string, XYPosition>
-): Map<string, { sourceHandle: HandleSide; targetHandle: HandleSide; offset: number }> {
+): Map<string, { sourceHandle: HandleSide; targetHandle: HandleSide; offset?: number; routeY?: number }> {
   const generationLanes = new Map<number, number>()
-  const routes = new Map<string, { sourceHandle: HandleSide; targetHandle: HandleSide; offset: number }>()
+  const routes = new Map<string, { sourceHandle: HandleSide; targetHandle: HandleSide; offset?: number; routeY?: number }>()
+  const { topRouteY, bottomRouteY } = [...positions.values()].reduce((bounds, position) => ({
+    topRouteY: Math.min(bounds.topRouteY, position.y),
+    bottomRouteY: Math.max(bounds.bottomRouteY, position.y)
+  }), { topRouteY: Number.POSITIVE_INFINITY, bottomRouteY: Number.NEGATIVE_INFINITY })
+  const topRoute = topRouteY - 48
+  const bottomRoute = bottomRouteY + nodeHeight + 48
+  let longRouteCount = 0
 
   for (const relationship of relationships) {
     const sourcePosition = positions.get(relationship.sourcePersonId)
     const targetPosition = positions.get(relationship.targetPersonId)
-    if (!sourcePosition || !targetPosition || sourcePosition.x !== targetPosition.x) continue
+    if (!sourcePosition || !targetPosition) continue
+
+    if (sourcePosition.x !== targetPosition.x) {
+      const sourceToRight = targetPosition.x > sourcePosition.x
+      const route = {
+        sourceHandle: sourceToRight ? 'right' as const : 'left' as const,
+        targetHandle: sourceToRight ? 'left' as const : 'right' as const
+      }
+
+      if (Math.abs(targetPosition.x - sourcePosition.x) > 300) {
+        const lane = longRouteCount++
+        const laneOffset = Math.floor(lane / 2) * 24
+        routes.set(relationship.id, {
+          ...route,
+          routeY: lane % 2 === 0 ? topRoute - laneOffset : bottomRoute + laneOffset
+        })
+      } else {
+        routes.set(relationship.id, route)
+      }
+
+      continue
+    }
 
     const lane = generationLanes.get(sourcePosition.x) || 0
     generationLanes.set(sourcePosition.x, lane + 1)
@@ -610,10 +638,13 @@ export function toFamilyGraph(
         ...(familyTreeRoute ? {
           sourceHandle: familyTreeRoute.sourceHandle,
           targetHandle: familyTreeRoute.targetHandle,
-          pathOptions: { offset: familyTreeRoute.offset }
+          ...(familyTreeRoute.offset === undefined ? {} : { pathOptions: { offset: familyTreeRoute.offset } }),
+          ...(familyTreeRoute.routeY === undefined ? {} : {
+            data: { routeY: familyTreeRoute.routeY }
+          })
         } : {}),
         label: relationshipLabel(relationship.relationshipType),
-        type: 'smoothstep',
+        type: familyTreeRoute?.routeY === undefined ? 'smoothstep' : 'family-tree',
         animated: false,
         style: { ...relationshipStyles[relationship.relationshipType]?.style, stroke: edgeColor },
         ...(relationshipStyles[relationship.relationshipType]?.directed === false
