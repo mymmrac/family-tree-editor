@@ -474,7 +474,9 @@ export function toFamilyGraph(
     selected: person.id === selectedPersonId,
     position: positionsById.get(person.id) || { x: (index % 5) * 230, y: Math.floor(index / 5) * 150 },
     data: {
-      label: personLabel(person)
+      label: personLabel(person),
+      gender: person.gender,
+      livingStatus: person.livingStatus
     }
   }))
   const edges: Edge[] = visibleRelationships

@@ -15,8 +15,8 @@ function metadata() {
 describe('Vue Flow presentation adapter', () => {
   it('maps domain relationships and applies visual filters without changing domain records', () => {
     const people = [
-      personSchema.parse({ id: personOneId, treeId, givenName: 'Ada', middleName: 'Augusta', familyName: 'Lovelace', ...metadata() }),
-      personSchema.parse({ id: personTwoId, treeId, givenName: 'Grace', ...metadata() })
+      personSchema.parse({ id: personOneId, treeId, givenName: 'Ada', middleName: 'Augusta', familyName: 'Lovelace', gender: 'female', livingStatus: 'deceased', ...metadata() }),
+      personSchema.parse({ id: personTwoId, treeId, givenName: 'Grace', gender: 'male', livingStatus: 'living', ...metadata() })
     ]
     const relationship = relationshipSchema.parse({
       id: '30000000-0000-4000-8000-000000000004', treeId,
@@ -32,6 +32,10 @@ describe('Vue Flow presentation adapter', () => {
 
     expect(visibleGraph.nodes.map(node => node.id)).toEqual([personOneId, personTwoId])
     expect(visibleGraph.nodes.map(node => node.data.label)).toEqual(['Ada Lovelace', 'Grace'])
+    expect(visibleGraph.nodes.map(node => [node.data.gender, node.data.livingStatus])).toEqual([
+      ['female', 'deceased'],
+      ['male', 'living']
+    ])
     expect(visibleGraph.nodes.map(node => node.selected)).toEqual([true, false])
     expect(visibleGraph.edges).toMatchObject([
       {

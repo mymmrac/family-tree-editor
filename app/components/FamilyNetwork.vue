@@ -134,6 +134,20 @@ function createRelationship(connection: Connection): void {
 
   emit('createRelationship', source, target)
 }
+
+function genderSymbol(gender?: string): string {
+  if (gender === 'female') return '♀'
+  if (gender === 'male') return '♂'
+  if (gender === 'non_binary') return '⚧'
+  if (gender === 'other') return '⚥'
+  return '?'
+}
+
+function livingStatusSymbol(status: string): string {
+  if (status === 'living') return '●'
+  if (status === 'deceased') return '†'
+  return '?'
+}
 </script>
 
 <template>
@@ -179,7 +193,19 @@ function createRelationship(connection: Connection): void {
       <template #node-default="{ data }">
         <Handle id="top" type="target" :position="Position.Top" />
         <Handle id="left" type="target" :position="Position.Left" />
-        {{ data.label }}
+        <span class="node-symbols">
+          <span
+            class="node-symbol node-gender"
+            :class="`node-gender-${data.gender || 'unknown'}`"
+            :aria-label="data.gender || 'unknown gender'"
+          >{{ genderSymbol(data.gender) }}</span>
+          <span
+            class="node-symbol"
+            :class="`node-status-${data.livingStatus}`"
+            :aria-label="data.livingStatus"
+          >{{ livingStatusSymbol(data.livingStatus) }}</span>
+        </span>
+        <span class="node-label">{{ data.label }}</span>
         <Handle id="bottom" type="source" :position="Position.Bottom" />
         <Handle id="right" type="source" :position="Position.Right" />
       </template>
@@ -205,7 +231,17 @@ function createRelationship(connection: Connection): void {
 <style scoped>
 .graph-frame { position: relative; min-height: 480px; flex: 1; background: var(--color-bg); --vf-node-bg: var(--color-surface); --vf-node-text: var(--color-text); --vf-node-color: var(--color-border-strong); --vf-connection-path: var(--color-border-strong); --vf-handle: var(--color-accent); --vf-box-shadow: var(--color-accent-glow-12); }
 :deep(.vue-flow) { background: var(--color-bg); }
-:deep(.vue-flow__node) { min-width: 140px; padding: .7rem 1rem; border: 1px solid var(--color-border-strong); border-radius: var(--radius-lg); background: var(--color-surface); color: var(--color-text); text-align: center; white-space: pre-line; box-shadow: var(--color-inset-highlight) 1px 1px 0 0 inset; transition: border-color var(--transition-fast), background var(--transition-fast); }
+:deep(.vue-flow__node) { display: flex; min-width: 140px; max-width: 220px; align-items: center; gap: .55rem; padding: .65rem .75rem; border: 1px solid var(--color-border-strong); border-radius: var(--radius-lg); background: var(--color-surface); color: var(--color-text); text-align: left; white-space: pre-line; box-shadow: var(--color-inset-highlight) 1px 1px 0 0 inset; transition: border-color var(--transition-fast), background var(--transition-fast); }
+:deep(.node-symbols) { display: flex; flex: 0 0 1.1rem; flex-direction: column; align-items: center; gap: .2rem; }
+:deep(.node-symbol) { display: grid; width: 1.1rem; height: 1.1rem; place-items: center; border-radius: 50%; font-size: var(--font-size-caption); font-weight: var(--font-weight-semibold); line-height: 1; }
+:deep(.node-gender) { background: var(--color-accent-surface); color: var(--color-accent-bright); }
+:deep(.node-gender-female) { background: #3b2632; color: #f0a3c6; }
+:deep(.node-gender-male) { background: #1b3042; color: #8bc8ff; }
+:deep(.node-gender-unknown) { background: #3a3221; color: #f2c66d; }
+:deep(.node-status-living) { color: var(--color-terminal-ok); }
+:deep(.node-status-deceased) { color: var(--color-text-muted); }
+:deep(.node-status-unknown) { color: var(--color-text-dim); }
+:deep(.node-label) { min-width: 0; overflow-wrap: anywhere; }
 :deep(.vue-flow__node.selected) { border-color: var(--color-accent); background: var(--color-surface-elevated); }
 :deep(.vue-flow__node.filtered-out) { opacity: .5; }
 :deep(.vue-flow__node.selectable:hover) { box-shadow: var(--color-inset-highlight) 1px 1px 0 0 inset; }
