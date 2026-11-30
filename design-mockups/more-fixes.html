@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Family Tree · More fixes</title>
+  <style>
+    :root { color-scheme: dark; --bg:#000; --surface:#101010; --raised:#1b1b1b; --text:#e6e6e6; --muted:#a0a0a0; --bright:#fff; --accent:#9dc8ff; --accent-surface:#182638; --border:#303030; --font:'IBM Plex Sans',Inter,system-ui,sans-serif; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:var(--bg); color:var(--text); font:14px/1.5 var(--font); }
+    main { width:min(1320px,100%); margin:auto; padding:44px 28px 72px; }
+    h1 { margin:0 0 8px; color:var(--bright); font-size:clamp(30px,4vw,42px); font-weight:500; letter-spacing:-.03em; }
+    .intro { max-width:760px; margin:0 0 38px; color:var(--muted); }
+    .concept { margin-top:40px; }
+    .concept-head { display:flex; justify-content:space-between; align-items:baseline; gap:18px; margin-bottom:12px; }
+    h2 { margin:0; color:var(--bright); font-size:21px; font-weight:500; }
+    .concept-head p,.note { margin:0; color:var(--muted); font-size:12px; }
+    .app { overflow:hidden; border:1px solid var(--border); border-radius:14px; background:var(--bg); }
+    .appbar,.toolbar { display:flex; justify-content:space-between; align-items:center; gap:14px; padding:10px 15px; border-bottom:1px solid #202020; }
+    .appbar { min-height:48px; color:var(--muted); }
+    .appbar strong { color:var(--bright); font-weight:500; }
+    .toolbar { min-height:38px; padding-block:6px; color:var(--muted); font-size:12px; }
+    .button { display:inline-flex; min-height:30px; align-items:center; justify-content:center; gap:7px; padding:4px 11px; border:1px solid var(--border); border-radius:999px; background:var(--surface); color:var(--text); font:inherit; font-size:12px; white-space:nowrap; }
+    .button.primary { border-color:transparent; background:var(--accent-surface); color:var(--accent); }
+    .layout { display:grid; grid-template-columns:minmax(0,1fr) 276px; min-height:410px; }
+    .canvas { position:relative; min-width:0; min-height:410px; overflow:hidden; background-image:radial-gradient(#252525 1px,transparent 1px); background-size:22px 22px; }
+    .canvas svg { position:absolute; inset:0; width:100%; height:100%; }
+    .edge { fill:none; stroke:#414141; stroke-width:2; }
+    .node { position:absolute; z-index:1; width:152px; min-height:66px; padding:9px 10px; border:1px solid #383838; border-radius:10px; background:var(--surface); text-align:left; }
+    .node.selected { border-color:var(--accent); }
+    .node strong { display:block; overflow:hidden; color:var(--bright); font-size:13px; font-weight:500; text-overflow:ellipsis; white-space:nowrap; }
+    .node small { display:block; color:var(--muted); font-size:11px; }
+    .icons { display:flex; align-items:center; gap:6px; margin-top:5px; color:var(--muted); font-size:11px; }
+    .gender { display:inline-grid; min-width:17px; height:17px; place-items:center; border:1px solid #444; border-radius:50%; color:var(--text); font-size:11px; line-height:1; }
+    .life { padding-left:6px; border-left:1px solid #444; }
+    .n1 { top:10%; left:18%; }.n2 { top:10%; left:64%; }.n3 { top:43%; left:3%; }.n4 { top:43%; left:42%; }.n5 { top:43%; left:78%; }.n6 { top:76%; left:25%; }.n7 { top:76%; left:64%; }
+    .side { padding:15px; border-left:1px solid #202020; background:var(--surface); }
+    .side h3 { margin:0 0 13px; color:var(--bright); font-size:14px; font-weight:500; }
+    .side h4 { margin:17px 0 9px; color:var(--text); font-size:12px; font-weight:500; }
+    .field { margin-bottom:10px; }
+    .field label { display:block; margin-bottom:4px; color:var(--muted); font-size:11px; }
+    .value { display:flex; min-height:31px; align-items:center; justify-content:space-between; padding:5px 8px; border:1px solid #303030; border-radius:7px; background:var(--bg); color:var(--text); font-size:12px; }
+    .relation { padding:10px; border:1px solid #303030; border-radius:9px; background:var(--bg); }
+    .person-pair { display:grid; grid-template-columns:minmax(0,1fr) 30px minmax(0,1fr); align-items:center; gap:5px; }
+    .person-pair .value { min-width:0; overflow:hidden; white-space:nowrap; }
+    .swap { display:grid; width:28px; height:28px; place-items:center; border:1px solid #383838; border-radius:50%; background:var(--raised); color:var(--accent); font-size:15px; }
+    .relation .field { margin-top:9px; margin-bottom:0; }
+    .gender-options { display:flex; flex-wrap:wrap; gap:5px; }
+    .gender-options span { padding:4px 7px; border:1px solid #303030; border-radius:999px; color:var(--muted); font-size:10px; white-space:nowrap; }
+    .gender-options .chosen { border-color:#40546b; background:var(--accent-surface); color:var(--accent); }
+    .legend { position:absolute; right:12px; bottom:11px; display:flex; gap:10px; padding:6px 8px; border:1px solid #303030; border-radius:7px; background:var(--surface); color:var(--muted); font-size:10px; }
+    .legend span { white-space:nowrap; }
+    .compact .layout { grid-template-columns:minmax(0,1fr) 300px; }
+    .compact .canvas { background-size:26px 26px; }
+    .compact .node { width:132px; min-height:62px; padding:8px; text-align:center; }
+    .compact .icons { justify-content:center; }
+    .compact .n1 { top:8%; left:22%; }.compact .n2 { top:8%; left:63%; }.compact .n3 { top:42%; left:4%; }.compact .n4 { top:42%; left:39%; }.compact .n5 { top:42%; left:75%; }.compact .n6 { top:76%; left:22%; }.compact .n7 { top:76%; left:63%; }
+    .compact .side { padding:12px; }
+    .compact .relation { display:grid; grid-template-columns:minmax(0,1fr) 34px minmax(0,1fr); align-items:end; gap:5px; }
+    .compact .relation .field { min-width:0; margin:0; }
+    .compact .relation .swap { align-self:end; margin-bottom:1px; }
+    .compact .gender-options { display:grid; grid-template-columns:1fr 1fr; }
+    .spacious .layout,.spacious .canvas { min-height:470px; }
+    .spacious .layout { grid-template-columns:minmax(0,1fr) 260px; }
+    .spacious .node { width:140px; min-height:60px; }
+    .spacious .n1 { top:7%; left:26%; }.spacious .n2 { top:7%; left:67%; }.spacious .n3 { top:40%; left:6%; }.spacious .n4 { top:40%; left:43%; }.spacious .n5 { top:40%; left:79%; }.spacious .n6 { top:75%; left:25%; }.spacious .n7 { top:75%; left:65%; }
+    .spacious .side { padding:13px; }
+    @media (max-width:760px) {
+      main { padding:30px 16px 48px; }
+      .concept-head { align-items:flex-start; flex-direction:column; gap:3px; }
+      .layout,.compact .layout,.spacious .layout { grid-template-columns:1fr; }
+      .canvas,.spacious .canvas { min-height:410px; }
+      .side { border-top:1px solid #202020; border-left:0; }
+      .appbar,.toolbar { align-items:flex-start; flex-direction:column; }
+    }
+    @media (max-width:480px) {
+      .node { width:116px; padding:7px; }
+      .node strong { font-size:11px; }
+      .n3 { left:0; }.n4 { left:37%; }.n5 { left:74%; }
+      .legend { left:8px; right:auto; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header class="intro">
+      <h1>More interaction fixes</h1>
+      <p>Three static directions for more breathing room in the family network, clearer person status symbols, a smaller gender set, and an easy way to reverse the two people in a new relationship. These are visual alternatives for review, not interactive prototypes.</p>
+    </header>
+    <section class="concept" id="breathing-room">
+      <div class="concept-head"><h2>01 · Breathing room</h2><p>Broad horizontal spacing · symbols grouped under the person’s name</p></div>
+      <div class="app">
+        <div class="appbar"><strong>Petrenko family</strong><span>Network · 18 people</span><button class="button primary">＋ Add relationship</button></div>
+        <div class="toolbar"><span>Network layout · spread people to reduce overlap</span><span>Gender and life status appear on each person</span></div>
+        <div class="layout">
+          <div class="canvas">
+            <svg viewBox="0 0 900 410" preserveAspectRatio="none" aria-hidden="true"><path class="edge" d="M330 71 C440 71 480 71 612 71"/><path class="edge" d="M300 112 C267 165 204 171 116 208"/><path class="edge" d="M660 112 C624 168 548 179 460 208"/><path class="edge" d="M166 238 C242 238 286 238 398 238"/><path class="edge" d="M450 270 C432 315 397 330 348 339"/><path class="edge" d="M462 270 C512 307 577 325 650 339"/></svg>
+            <div class="node n1"><strong>Olena Mykolaivna</strong><small>1902–1986</small><div class="icons"><span class="gender">♀</span><span class="life">† Deceased</span></div></div>
+            <div class="node n2"><strong>Petro Mykolaiovych</strong><small>1898–1971</small><div class="icons"><span class="gender">♂</span><span class="life">† Deceased</span></div></div>
+            <div class="node n3"><strong>Anna Petrenko</strong><small>1928–2004</small><div class="icons"><span class="gender">♀</span><span class="life">† Deceased</span></div></div>
+            <div class="node selected n4"><strong>Ivan Petrenko</strong><small>1925–1993</small><div class="icons"><span class="gender">♂</span><span class="life">† Deceased</span></div></div>
+            <div class="node n5"><strong>Maria Petrenko</strong><small>1930–2011</small><div class="icons"><span class="gender">♀</span><span class="life">† Deceased</span></div></div>
+            <div class="node n6"><strong>Mykola Petrenko</strong><small>1951–</small><div class="icons"><span class="gender">♂</span><span class="life">● Living</span></div></div>
+            <div class="node n7"><strong>Nadiia Petrenko</strong><small>1954–</small><div class="icons"><span class="gender">♀</span><span class="life">● Living</span></div></div>
+            <div class="legend"><span>♀ Female</span><span>♂ Male</span><span>● Living</span><span>† Deceased</span></div>
+          </div>
+          <aside class="side">
+            <h3>Create relationship</h3>
+            <div class="relation">
+              <div class="field"><label>Person A</label><div class="value">Ivan Petrenko</div></div>
+              <div class="person-pair"><span></span><span class="swap" aria-label="Swap people">⇄</span><span></span></div>
+              <div class="field"><label>Person B</label><div class="value">Maria Petrenko</div></div>
+              <div class="field"><label>Relationship</label><div class="value">Sibling <span>⌄</span></div></div>
+            </div>
+            <h4>Person details · Gender</h4>
+            <div class="gender-options"><span>Not specified</span><span>Female</span><span class="chosen">Male</span><span>Other</span></div>
+          </aside>
+        </div>
+      </div>
+      <p class="note">A generous graph layout; symbols and short text are both visible without opening person details.</p>
+    </section>
+    <section class="concept compact" id="centered-pair">
+      <div class="concept-head"><h2>02 · Centered pair</h2><p>More compact nodes · gender and life state stay on one line</p></div>
+      <div class="app">
+        <div class="appbar"><strong>Petrenko family</strong><span>Network · 18 people</span><button class="button">＋ Person</button></div>
+        <div class="toolbar"><span>Layout spacing: Comfortable</span><span>Selected: Ivan Petrenko</span></div>
+        <div class="layout">
+          <div class="canvas">
+            <svg viewBox="0 0 900 410" preserveAspectRatio="none" aria-hidden="true"><path class="edge" d="M398 67 L614 67"/><path class="edge" d="M333 101 C290 150 232 177 112 205"/><path class="edge" d="M658 101 C614 152 560 177 440 205"/><path class="edge" d="M173 234 L355 234"/><path class="edge" d="M430 267 C411 306 380 323 339 337"/><path class="edge" d="M453 267 C510 307 578 323 652 337"/></svg>
+            <div class="node n1"><strong>Olena Mykolaivna</strong><small>1902–1986</small><div class="icons"><span class="gender">♀</span><span class="life">† Deceased</span></div></div>
+            <div class="node n2"><strong>Petro Mykolaiovych</strong><small>1898–1971</small><div class="icons"><span class="gender">♂</span><span class="life">† Deceased</span></div></div>
+            <div class="node n3"><strong>Anna Petrenko</strong><small>1928–2004</small><div class="icons"><span class="gender">♀</span><span class="life">† Deceased</span></div></div>
+            <div class="node selected n4"><strong>Ivan Petrenko</strong><small>1925–1993</small><div class="icons"><span class="gender">♂</span><span class="life">† Deceased</span></div></div>
+            <div class="node n5"><strong>Maria Petrenko</strong><small>1930–2011</small><div class="icons"><span class="gender">♀</span><span class="life">† Deceased</span></div></div>
+            <div class="node n6"><strong>Mykola Petrenko</strong><small>1951–</small><div class="icons"><span class="gender">♂</span><span class="life">● Living</span></div></div>
+            <div class="node n7"><strong>Nadiia Petrenko</strong><small>1954–</small><div class="icons"><span class="gender">♀</span><span class="life">● Living</span></div></div>
+            <div class="legend"><span>♀ Female</span><span>♂ Male</span><span>● Living</span><span>† Deceased</span></div>
+          </div>
+          <aside class="side">
+            <h3>New relationship</h3>
+            <div class="relation">
+              <div class="field"><label>Person A</label><div class="value">Ivan Petrenko</div></div>
+              <span class="swap" aria-label="Swap people">⇄</span>
+              <div class="field"><label>Person B</label><div class="value">Maria Petrenko</div></div>
+            </div>
+            <div class="field" style="margin-top:10px"><label>Relationship</label><div class="value">Parent of <span>⌄</span></div></div>
+            <h4>Gender</h4>
+            <div class="gender-options"><span>Not specified</span><span>Female</span><span class="chosen">Male</span><span>Other</span></div>
+          </aside>
+        </div>
+      </div>
+      <p class="note">The swap affordance is placed between the two person selectors so its effect is immediately clear.</p>
+    </section>
+    <section class="concept spacious" id="symbol-first">
+      <div class="concept-head"><h2>03 · Symbol first</h2><p>Widest spacing · compact symbols integrated into the name row</p></div>
+      <div class="app">
+        <div class="appbar"><strong>Petrenko family</strong><span>Network · 18 people</span><button class="button primary">Save relationship</button></div>
+        <div class="toolbar"><span>People are spaced apart to make connections easier to follow</span><span>Life status: ● Living · † Deceased</span></div>
+        <div class="layout">
+          <div class="canvas">
+            <svg viewBox="0 0 900 470" preserveAspectRatio="none" aria-hidden="true"><path class="edge" d="M386 58 L628 58"/><path class="edge" d="M341 94 C290 156 226 185 128 213"/><path class="edge" d="M673 94 C627 153 559 185 463 213"/><path class="edge" d="M184 243 C263 243 310 243 411 243"/><path class="edge" d="M460 276 C443 326 404 348 357 370"/><path class="edge" d="M479 276 C538 321 600 349 672 370"/></svg>
+            <div class="node n1"><strong>Olena Mykolaivna</strong><small>♀ · 1902–1986 · †</small></div>
+            <div class="node n2"><strong>Petro Mykolaiovych</strong><small>♂ · 1898–1971 · †</small></div>
+            <div class="node n3"><strong>Anna Petrenko</strong><small>♀ · 1928–2004 · †</small></div>
+            <div class="node selected n4"><strong>Ivan Petrenko</strong><small>♂ · 1925–1993 · †</small></div>
+            <div class="node n5"><strong>Maria Petrenko</strong><small>♀ · 1930–2011 · †</small></div>
+            <div class="node n6"><strong>Mykola Petrenko</strong><small>♂ · 1951– · ●</small></div>
+            <div class="node n7"><strong>Nadiia Petrenko</strong><small>♀ · 1954– · ●</small></div>
+            <div class="legend"><span>♀ Female</span><span>♂ Male</span><span>● Living</span><span>† Deceased</span></div>
+          </div>
+          <aside class="side">
+            <h3>Relationship direction</h3>
+            <div class="relation">
+              <div class="field"><label>From</label><div class="value">Ivan Petrenko</div></div>
+              <div class="person-pair"><span></span><span class="swap" aria-label="Swap people">↕</span><span></span></div>
+              <div class="field"><label>To</label><div class="value">Maria Petrenko</div></div>
+              <div class="field"><label>Relationship</label><div class="value">Parent of <span>⌄</span></div></div>
+            </div>
+            <h4>Gender</h4>
+            <div class="gender-options"><span>Not specified</span><span>Female</span><span class="chosen">Male</span><span>Other</span></div>
+          </aside>
+        </div>
+      </div>
+      <p class="note">Gender and life status use small, consistent symbols in compact graph labels; the legend explains each mark.</p>
+    </section>
+  </main>
+</body>
+</html>

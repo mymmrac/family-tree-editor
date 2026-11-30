@@ -10,7 +10,7 @@ import type {
   Source,
   VisualizerPreference
 } from '../domain/family'
-import { genealogicalDateSchema } from '../domain/family'
+import { genderValues, genealogicalDateSchema } from '../domain/family'
 
 function migrateLegacyDate(value: unknown): unknown {
   if (typeof value !== 'string' || !value) return undefined
@@ -95,6 +95,23 @@ export class FamilyTreeDatabase extends Dexie {
       mediaFiles: 'id',
       customFields: 'id, treeId, target, key, [treeId+target]',
       visualizerPreferences: 'id, treeId, visualizer, [treeId+visualizer]'
+    })
+
+    this.version(4).stores({
+      trees: 'id, updatedAt',
+      people: 'id, treeId, [treeId+givenName], [treeId+familyName], updatedAt',
+      relationships: 'id, treeId, sourcePersonId, targetPersonId, relationshipType, [treeId+sourcePersonId], [treeId+targetPersonId]',
+      relationshipInferenceSuppressions: 'id, treeId',
+      events: 'id, treeId, type, *sourceIds, [treeId+type]',
+      sources: 'id, treeId, title',
+      media: 'id, treeId, kind, *personIds, *eventIds, *relationshipIds',
+      mediaFiles: 'id',
+      customFields: 'id, treeId, target, key, [treeId+target]',
+      visualizerPreferences: 'id, treeId, visualizer, [treeId+visualizer]'
+    }).upgrade(async transaction => {
+      await transaction.table('people').toCollection().modify(person => {
+        if (person.gender !== undefined && !genderValues.includes(person.gender)) delete person.gender
+      })
     })
   }
 }

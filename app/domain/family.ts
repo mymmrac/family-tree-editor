@@ -18,6 +18,8 @@ export const relationshipTypes = [
   'custom'
 ] as const
 
+export const genderValues = ['female', 'male', 'other'] as const
+
 const structuredDateSchema = z.strictObject({
   display: z.string().min(1),
   precision: z.enum(['year', 'month', 'day', 'range', 'unknown']),
@@ -55,7 +57,7 @@ export const personSchema = z.strictObject({
   aliases: z.array(z.string()).default([]),
   title: z.string().optional(),
   suffix: z.string().optional(),
-  gender: z.string().optional(),
+  gender: z.enum(genderValues).optional(),
   pronouns: z.string().optional(),
   biography: z.string().optional(),
   birthDate: genealogicalDateSchema.optional(),

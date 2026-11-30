@@ -138,7 +138,6 @@ function createRelationship(connection: Connection): void {
 function genderSymbol(gender?: string): string {
   if (gender === 'female') return '♀'
   if (gender === 'male') return '♂'
-  if (gender === 'non_binary') return '⚧'
   if (gender === 'other') return '⚥'
   return '?'
 }
@@ -196,8 +195,8 @@ function livingStatusSymbol(status: string): string {
         <span class="node-symbols">
           <span
             class="node-symbol node-gender"
-            :class="`node-gender-${data.gender || 'unknown'}`"
-            :aria-label="data.gender || 'unknown gender'"
+            :class="`node-gender-${data.gender || 'unspecified'}`"
+            :aria-label="data.gender || 'not specified'"
           >{{ genderSymbol(data.gender) }}</span>
           <span
             class="node-symbol"
@@ -237,7 +236,8 @@ function livingStatusSymbol(status: string): string {
 :deep(.node-gender) { background: var(--color-accent-surface); color: var(--color-accent-bright); }
 :deep(.node-gender-female) { background: #3b2632; color: #f0a3c6; }
 :deep(.node-gender-male) { background: #1b3042; color: #8bc8ff; }
-:deep(.node-gender-unknown) { background: #3a3221; color: #f2c66d; }
+:deep(.node-gender-unspecified) { background: #3a3221; color: #f2c66d; }
+:deep(.node-gender-other) { background: #2b3045; color: #b7a5ff; }
 :deep(.node-status-living) { color: var(--color-terminal-ok); }
 :deep(.node-status-deceased) { color: var(--color-text-muted); }
 :deep(.node-status-unknown) { color: var(--color-text-dim); }

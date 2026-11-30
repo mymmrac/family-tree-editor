@@ -2,7 +2,7 @@
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import type { XYPosition } from '@vue-flow/core'
 import type { CustomFieldDefinition, FamilyEvent, FamilyTree, GenealogicalDate, Media, Person, Relationship, Source } from '../domain/family'
-import { relationshipTypes } from '../domain/family'
+import { genderValues, relationshipTypes } from '../domain/family'
 import TagInput from './TagInput.vue'
 import { dateFromDraft, dateToDraft, formatGenealogicalDate } from '../presentation/genealogical-dates'
 import { peopleWithinRelationshipHops } from '../presentation/vue-flow-adapter'
@@ -124,7 +124,7 @@ const relationshipFields = computed(() => customFields.value.filter(field => fie
 const eventFields = computed(() => customFields.value.filter(field => field.target === 'event'))
 const mediaFields = computed(() => customFields.value.filter(field => field.target === 'media'))
 const eventTypeLabels = ['birth', 'death', 'marriage', 'adoption', 'baptism', 'education', 'residence', 'migration', 'military_service', 'other', 'custom']
-const genderOptions = ['female', 'male', 'non_binary', 'other', 'unknown']
+const genderOptions = genderValues
 
 function displayName(person: Person): string {
   return [person.preferredName || person.givenName, person.familyName].filter(Boolean).join(' ') || t('common.unnamedPerson')
@@ -158,8 +158,8 @@ function displayDetailValue(value: unknown): string {
   return value == null ? '' : String(value)
 }
 
-function genderLabel(gender?: string): string {
-  return gender && genderOptions.includes(gender) ? t(`people.gender_${gender}`) : gender || ''
+function genderLabel(gender?: Person['gender']): string {
+  return gender ? t(`people.gender_${gender}`) : ''
 }
 
 function livingStatusLabel(status: string): string {
@@ -1018,7 +1018,7 @@ onBeforeUnmount(() => {
             <label><span>{{ t('people.givenName') }} <span class="required-marker" aria-hidden="true">*</span></span><input v-model="personDraft.givenName" autocomplete="given-name" required></label>
             <label>{{ t('people.middleName') }}<input v-model="personDraft.middleName"></label>
             <label>{{ t('people.familyName') }}<input v-model="personDraft.familyName" autocomplete="family-name"></label>
-            <label>{{ t('people.gender') }}<select v-model="personDraft.gender"><option value="">{{ t('people.notSpecified') }}</option><option v-if="personDraft.gender && !genderOptions.includes(personDraft.gender)" :value="personDraft.gender">{{ personDraft.gender }}</option><option v-for="gender in genderOptions" :key="gender" :value="gender">{{ t(`people.gender_${gender}`) }}</option></select></label>
+            <label>{{ t('people.gender') }}<select v-model="personDraft.gender"><option value="">{{ t('people.notSpecified') }}</option><option v-for="gender in genderOptions" :key="gender" :value="gender">{{ t(`people.gender_${gender}`) }}</option></select></label>
             <label>{{ t('people.status') }}<select v-model="personDraft.livingStatus"><option value="living">{{ t('people.living') }}</option><option value="deceased">{{ t('people.deceased') }}</option><option value="unknown">{{ t('people.unknown') }}</option></select></label>
           </div></fieldset>
           <details><summary>{{ t('people.additionalNames') }}</summary><div class="form-grid">

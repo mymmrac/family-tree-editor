@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { reactive } from 'vue'
+import { personSchema } from '../app/domain/family'
 import { familyTreeDatabase } from '../app/persistence/family-database'
 import {
   deletePerson,
@@ -57,6 +58,18 @@ beforeEach(async () => {
 })
 
 describe('family record integrity', () => {
+  it.each([undefined, 'female', 'male', 'other'] as const)('accepts gender value %s', gender => {
+    expect(personSchema.parse({
+      id: personOneId, treeId, givenName: 'Ada', gender, ...metadata()
+    }).gender).toBe(gender)
+  })
+
+  it.each(['non_binary', 'unknown', 'agender'])('rejects removed gender value %s', gender => {
+    expect(() => personSchema.parse({
+      id: personOneId, treeId, givenName: 'Ada', gender, ...metadata()
+    })).toThrow()
+  })
+
   it('stores reactive visualizer preference data without IndexedDB clone errors', async () => {
     await seedFamily()
     const hiddenTypes = reactive(['sibling'])

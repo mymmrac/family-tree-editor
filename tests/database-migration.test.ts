@@ -17,7 +17,10 @@ it('migrates existing records and preserves legacy date expressions', async () =
   const now = new Date().toISOString()
   await legacyDatabase.table('trees').put({ id: treeId, name: 'Legacy', createdAt: now, updatedAt: now })
   await legacyDatabase.table('people').put({
-    id: personId, treeId, givenName: 'Legacy person', birthDate: 'circa 1900', tags: ['old'], createdAt: now, updatedAt: now
+    id: personId, treeId, givenName: 'Legacy person', birthDate: 'circa 1900', tags: ['old'], gender: 'non_binary', createdAt: now, updatedAt: now
+  })
+  await legacyDatabase.table('people').put({
+    id: '20000000-0000-4000-8000-000000000005', treeId, givenName: 'Other person', gender: 'other', createdAt: now, updatedAt: now
   })
   await legacyDatabase.table('relationships').put({
     id: relationshipId, treeId, relationshipType: 'partner', sourcePersonId: personId,
@@ -27,11 +30,14 @@ it('migrates existing records and preserves legacy date expressions', async () =
 
   await familyTreeDatabase.open()
   const migratedPerson = await familyTreeDatabase.people.get(personId)
+  const migratedOtherPerson = await familyTreeDatabase.people.get('20000000-0000-4000-8000-000000000005')
   const migratedRelationship = await familyTreeDatabase.relationships.get(relationshipId)
 
   expect(migratedPerson).toMatchObject({
     birthDate: { display: 'circa 1900', precision: 'unknown' }, aliases: [], languages: [], sourceIds: [], livingStatus: 'unknown'
   })
+  expect(migratedPerson).not.toHaveProperty('gender')
+  expect(migratedOtherPerson?.gender).toBe('other')
   expect(migratedRelationship?.startDate).toMatchObject({ display: '1900', precision: 'year', year: 1900 })
 
   familyTreeDatabase.close()

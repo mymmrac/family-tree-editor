@@ -148,7 +148,7 @@ Potential standard fields include:
 
 **Identity** - Given name(s). - Preferred name. - Middle name(s). -
 Family name(s) / surname. - Birth/maiden name. - Other names and
-aliases. - Gender (optional; do not force a binary value). - Pronouns
+aliases. - Gender (optional; not specified, female, male, or other). - Pronouns
 (optional). - Title, prefix, and suffix. - Description or biography.
 
 **Life** - Birth date, including support for approximate or partially
