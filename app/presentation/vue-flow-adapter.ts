@@ -174,7 +174,75 @@ function layoutPositions(
     }
   }
 
+  separateOverlappingPositions(people, positions, lockedIds)
+
   return positions
+}
+
+function separateOverlappingPositions(
+  people: Person[], positions: Map<string, XYPosition>, lockedIds: Set<string>
+): void {
+  const horizontalSpacing = nodeWidth + 24
+  const verticalSpacing = nodeHeight + 24
+
+  for (let iteration = 0; iteration < people.length * 8; iteration++) {
+    let hasOverlaps = false
+
+    for (let index = 0; index < people.length; index++) {
+      const person = people[index]
+      const position = positions.get(person.id)!
+
+      for (let otherIndex = index + 1; otherIndex < people.length; otherIndex++) {
+        const other = people[otherIndex]
+        if (lockedIds.has(person.id) && lockedIds.has(other.id)) continue
+
+        const otherPosition = positions.get(other.id)!
+        const deltaX = otherPosition.x - position.x
+        const deltaY = otherPosition.y - position.y
+        const overlapX = horizontalSpacing - Math.abs(deltaX)
+        const overlapY = verticalSpacing - Math.abs(deltaY)
+        if (overlapX <= 0 || overlapY <= 0) continue
+
+        hasOverlaps = true
+        const directionX = deltaX === 0 ? (person.id < other.id ? -1 : 1) : Math.sign(deltaX)
+        const directionY = deltaY === 0 ? (person.id < other.id ? -1 : 1) : Math.sign(deltaY)
+
+        if (overlapX < overlapY) {
+          const firstMovement = lockedIds.has(person.id) ? 0 : lockedIds.has(other.id) ? -overlapX : -overlapX / 2
+          const secondMovement = lockedIds.has(other.id) ? 0 : lockedIds.has(person.id) ? overlapX : overlapX / 2
+          position.x += directionX * firstMovement
+          otherPosition.x += directionX * secondMovement
+        } else {
+          const firstMovement = lockedIds.has(person.id) ? 0 : lockedIds.has(other.id) ? -overlapY : -overlapY / 2
+          const secondMovement = lockedIds.has(other.id) ? 0 : lockedIds.has(person.id) ? overlapY : overlapY / 2
+          position.y += directionY * firstMovement
+          otherPosition.y += directionY * secondMovement
+        }
+      }
+    }
+
+    if (!hasOverlaps) break
+  }
+
+  const orderedPeople = [
+    ...people.filter(person => lockedIds.has(person.id)),
+    ...people.filter(person => !lockedIds.has(person.id))
+  ]
+  const placedPeople: Person[] = []
+  for (const person of orderedPeople) {
+    const position = positions.get(person.id)!
+    if (!lockedIds.has(person.id)) {
+      while (placedPeople.some(other => {
+        const otherPosition = positions.get(other.id)!
+        return horizontalSpacing > Math.abs(position.x - otherPosition.x) &&
+          verticalSpacing > Math.abs(position.y - otherPosition.y)
+      })) {
+        position.y += verticalSpacing
+      }
+    }
+
+    placedPeople.push(person)
+  }
 }
 
 type HandleSide = 'top' | 'left' | 'bottom' | 'right'
@@ -196,8 +264,8 @@ const handleNormals: Record<HandleSide, XYPosition> = {
   bottom: { x: 0, y: 1 },
   right: { x: 1, y: 0 }
 }
-const nodeWidth = 140
-const nodeHeight = 48
+const nodeWidth = 220
+const nodeHeight = 64
 const parentRelationshipTypes = new Set(['biological_parent', 'adoptive_parent', 'foster_parent', 'step_parent'])
 
 function familyTreePositions(people: Person[], relationships: Relationship[]): Map<string, XYPosition> {

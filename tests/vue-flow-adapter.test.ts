@@ -120,6 +120,43 @@ describe('Vue Flow presentation adapter', () => {
       .toBeGreaterThan(250)
   })
 
+  it('prevents overlap between automatically laid out network nodes', () => {
+    const people = Array.from({ length: 12 }, (_, index) => personSchema.parse({
+      id: `30000000-0000-4000-8000-${String(index + 100).padStart(12, '0')}`,
+      treeId,
+      givenName: `Person ${index}`,
+      ...metadata()
+    }))
+    const relationships = people.flatMap((person, index) => people.slice(index + 1).map((other, otherIndex) =>
+      relationshipSchema.parse({
+        id: `30000000-0000-4000-8000-${String(index * people.length + otherIndex + 200).padStart(12, '0')}`,
+        treeId,
+        relationshipType: 'partner',
+        sourcePersonId: person.id,
+        targetPersonId: other.id,
+        ...metadata()
+      })
+    ))
+    const graph = toFamilyGraph(people, relationships)
+    const savedPosition = { x: 0, y: 0 }
+    const graphWithSavedPosition = toFamilyGraph(people, relationships, [], undefined, undefined, '', {
+      [people[0].id]: savedPosition
+    })
+
+    expect(graphWithSavedPosition.nodes[0].position).toEqual(savedPosition)
+    for (const currentGraph of [graph, graphWithSavedPosition]) {
+      for (let index = 0; index < currentGraph.nodes.length; index++) {
+        for (const other of currentGraph.nodes.slice(index + 1)) {
+          const node = currentGraph.nodes[index]
+          const horizontalDistance = Math.abs(node.position.x - other.position.x)
+          const verticalDistance = Math.abs(node.position.y - other.position.y)
+
+          expect(horizontalDistance >= 220 || verticalDistance >= 64).toBe(true)
+        }
+      }
+    }
+  })
+
   it('rearranges automatically positioned nodes while preserving saved positions', () => {
     const { people, relationships } = graphRecords()
     const savedPosition = { x: 42, y: 84 }
