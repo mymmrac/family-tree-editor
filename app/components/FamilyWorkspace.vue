@@ -8,6 +8,7 @@ import { autocompleteValues } from '../presentation/autocomplete'
 import { dateFromDraft, dateToDraft, formatGenealogicalDate } from '../presentation/genealogical-dates'
 import { isEditPersonShortcut } from '../presentation/keyboard-shortcuts'
 import { relationshipDisplayKey, relationshipSection, type RelationshipSection } from '../presentation/relationship-display'
+import { buildTimelineEntries, type TimelineEntry } from '../presentation/timeline'
 import { sortRelationshipTypesByFrequency } from '../presentation/relationship-type-order'
 import { peopleWithinRelationshipHops, retainUnchangedGraphPeople } from '../presentation/vue-flow-adapter'
 import {
@@ -142,7 +143,7 @@ const visibleRelationshipTypes = computed(() => sortRelationshipTypesByFrequency
   ...relationshipTypes.filter(type => type !== 'custom'),
   ...relationships.value.map(relationship => relationship.relationshipType)
 ])], relationships.value))
-const timelineEvents = computed(() => [...events.value].sort((a, b) => eventSortDate(a).localeCompare(eventSortDate(b))))
+const timelineEvents = computed(() => buildTimelineEntries(people.value, relationships.value, events.value))
 const personFields = computed(() => customFields.value.filter(field => field.target === 'person'))
 const relationshipFields = computed(() => customFields.value.filter(field => field.target === 'relationship'))
 const eventFields = computed(() => customFields.value.filter(field => field.target === 'event'))
@@ -172,6 +173,15 @@ function relationshipPersonLabel(relationship: Relationship): string {
 
 function eventTypeLabel(type: string): string {
   return eventTypeLabels.includes(type) ? t(`events.${type}`) : type.replaceAll('_', ' ')
+}
+
+function timelineEntryTitle(entry: TimelineEntry): string {
+  if (entry.kind === 'event') return entry.event.title
+  if (entry.kind === 'person') return t(`events.${entry.fact}`)
+
+  return t(`visualizer.relationship${entry.milestone === 'start' ? 'Began' : 'Ended'}`, {
+    relationship: relationshipTypeLabel(entry.relationshipType)
+  })
 }
 
 function removeTagLabel(tag: string): string {
@@ -243,11 +253,6 @@ function rememberCustomSelectValues(
     const value = values[field.key]
     lastCustomSelectValues[customSelectCacheKey(field)] = Array.isArray(value) ? [...value] : value as string
   }
-}
-
-function eventSortDate(event: FamilyEvent): string {
-  if (!event.date) return '9999'
-  return typeof event.date === 'string' ? event.date : event.date.earliest || `${event.date.year || 9999}-01-01`
 }
 
 function humanSize(bytes: number): string {
@@ -984,12 +989,12 @@ onBeforeUnmount(() => {
           />
           <div v-else class="timeline-view">
             <p v-if="!timelineEvents.length" class="muted">{{ t('visualizer.noEvents') }}</p>
-            <article v-for="event in timelineEvents" :key="event.id" class="timeline-event">
-              <time v-if="event.date">{{ displayDate(event.date) }}</time>
+            <article v-for="entry in timelineEvents" :key="entry.id" class="timeline-event">
+              <time v-if="entry.date">{{ displayDate(entry.date) }}</time>
               <span class="timeline-dot" aria-hidden="true" />
-              <div><h3>{{ event.title }}</h3><p>{{ event.place }}<span v-if="event.place && event.description"> · </span>{{ event.description }}</p>
-                <button v-for="participant in event.participants" :key="participant.personId" class="text-button" @click="selectVisualizerPerson(participant.personId)">{{ displayName(people.find(person => person.id === participant.personId)!) }}</button>
-                <button class="text-button" @click="openEvent(event)">{{ t('actions.edit') }}</button>
+              <div><h3>{{ timelineEntryTitle(entry) }}</h3><p>{{ entry.place }}<span v-if="entry.place && entry.description"> · </span>{{ entry.description }}</p>
+                <button v-for="personId in entry.participantIds" :key="personId" class="text-button" @click="selectVisualizerPerson(personId)">{{ displayName(people.find(person => person.id === personId)!) }}</button>
+                <button v-if="entry.kind === 'event'" class="text-button" @click="openEvent(entry.event)">{{ t('actions.edit') }}</button>
               </div>
             </article>
           </div>
