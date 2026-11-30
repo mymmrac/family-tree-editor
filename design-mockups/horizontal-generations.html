@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Horizontal generations · layout studies</title>
+  <style>
+    :root { color-scheme: dark; --bg: #000; --surface: #101010; --raised: #1d1d1d; --text: #e8e8e8; --muted: #999; --white: #fff; --accent: #60a5fa; --line: #444; --border: #303030; font: 14px/1.45 Inter, system-ui, sans-serif; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--text); }
+    main { width: min(1280px, calc(100% - 40px)); margin: 32px auto 90px; }
+    h1 { margin: 0; color: var(--white); font-size: 30px; font-weight: 550; }
+    .intro { margin: 8px 0 20px; color: var(--muted); }
+    .frame { border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+    .toolbar { display: flex; gap: 8px; padding: 12px; border-bottom: 1px solid var(--border); }
+    button { padding: 7px 12px; border: 1px solid var(--border); border-radius: 999px; background: transparent; color: var(--muted); font: inherit; cursor: pointer; }
+    button.active { background: var(--raised); color: var(--white); }
+    .view { display: none; min-height: 530px; overflow: auto; padding: 28px; }
+    .view.active { display: block; }
+    .diagram { position: relative; display: grid; grid-template-columns: repeat(4, 220px); justify-content: center; gap: 72px; min-width: 1030px; min-height: 470px; }
+    .gen { position: relative; z-index: 1; display: flex; flex-direction: column; gap: 14px; }
+    .gen h2 { margin: 0; color: var(--muted); font-size: 12px; font-weight: 500; text-align: center; }
+    .stack { display: flex; flex: 1; flex-direction: column; justify-content: space-around; gap: 14px; }
+    .stack.centered { justify-content: center; }
+    .person { display: flex; align-items: center; min-height: 58px; padding: 9px 11px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface); }
+    .person.selected { border-color: var(--accent); background: var(--raised); }
+    .name { color: var(--white); font-weight: 550; }
+    .role { color: var(--muted); font-size: 12px; }
+    .pair { display: grid; gap: 6px; }
+    .family-block { display: grid; gap: 8px; padding: 10px; border-left: 2px solid var(--line); }
+    .family-block > small { color: var(--muted); font-size: 11px; }
+    svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+    path { fill: none; stroke: var(--line); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+    .legend { position: absolute; right: 0; bottom: 0; color: var(--muted); font-size: 12px; }
+    .description { padding: 14px 18px; border-top: 1px solid var(--border); color: var(--muted); }
+    .description strong { color: var(--white); font-weight: 550; }
+    @media (max-width: 700px) { main { width: calc(100% - 24px); margin-top: 20px; } .view { padding: 16px; } .toolbar { overflow-x: auto; } }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Horizontal tree: generation alignment</h1>
+    <p class="intro">Three static studies. In every option, a person, their spouse, and siblings share a generation; both parents of each partner align in the preceding generation.</p>
+    <section class="frame" aria-label="Generation alignment options">
+      <nav class="toolbar" aria-label="Layout studies">
+        <button class="active" data-view="columns">A · Open columns</button>
+        <button data-view="family">B · Family groups</button>
+        <button data-view="focus">C · Focused branches</button>
+      </nav>
+      <section class="view active" id="columns">
+        <div class="diagram">
+          <svg viewBox="0 0 1168 470" preserveAspectRatio="none" aria-hidden="true"><path d="M190 160 H280 V220 H352 M190 330 H280 V220 H352 M455 220 H525 V145 H620 M525 220 V340 H620 M725 145 H800 V220 H890 M725 340 H800 V220 H890 M990 220 H1060 V135 H1130 M1060 220 V340 H1130"/></svg>
+          <div class="gen"><h2>Grandparents</h2><div class="stack centered"><div class="pair"><div class="person"><span><span class="name">Olena</span><br><span class="role">maternal grandparent</span></span></div><div class="person"><span><span class="name">Petro</span><br><span class="role">maternal grandparent</span></span></div></div><div class="pair"><div class="person"><span><span class="name">Anna</span><br><span class="role">paternal grandparent</span></span></div><div class="person"><span><span class="name">Ivan</span><br><span class="role">paternal grandparent</span></span></div></div></div></div>
+          <div class="gen"><h2>Parents</h2><div class="stack centered"><div class="person"><span><span class="name">Mykola</span><br><span class="role">your parent</span></span></div><div class="person"><span><span class="name">Nadiia</span><br><span class="role">spouse’s parent</span></span></div></div></div>
+          <div class="gen"><h2>You · spouse · siblings</h2><div class="stack centered"><div class="person selected"><span><span class="name">Olha</span><br><span class="role">you</span></span></div><div class="person"><span><span class="name">Taras</span><br><span class="role">your sibling</span></span></div><div class="person"><span><span class="name">Iryna</span><br><span class="role">spouse</span></span></div></div></div>
+          <div class="gen"><h2>Children</h2><div class="stack centered"><div class="person"><span><span class="name">Danylo</span><br><span class="role">child</span></span></div></div></div>
+          <span class="legend">Independent column heights; top edges follow each branch</span>
+        </div>
+      </section>
+      <section class="view" id="family">
+        <div class="diagram">
+          <svg viewBox="0 0 1168 470" preserveAspectRatio="none" aria-hidden="true"><path d="M190 120 H280 V205 H352 M190 340 H280 V205 H352 M455 205 H525 V155 H620 M525 205 V335 H620 M725 155 H800 V235 H890 M725 335 H800 V235 H890 M990 235 H1060 V160 H1130 M1060 235 V340 H1130"/></svg>
+          <div class="gen"><h2>Grandparents</h2><div class="stack"><div class="family-block"><small>Parent’s family</small><div class="person"><span><span class="name">Olena</span><br><span class="role">grandparent</span></span></div><div class="person"><span><span class="name">Petro</span><br><span class="role">grandparent</span></span></div></div><div class="family-block"><small>Spouse’s parent’s family</small><div class="person"><span><span class="name">Anna</span><br><span class="role">grandparent</span></span></div><div class="person"><span><span class="name">Ivan</span><br><span class="role">grandparent</span></span></div></div></div></div>
+          <div class="gen"><h2>Parents</h2><div class="stack"><div class="family-block"><small>Parents of your generation</small><div class="person"><span><span class="name">Mykola</span><br><span class="role">your parent</span></span></div><div class="person"><span><span class="name">Nadiia</span><br><span class="role">spouse’s parent</span></span></div></div></div></div>
+          <div class="gen"><h2>Generation</h2><div class="stack centered"><div class="family-block"><small>Your household</small><div class="person selected"><span><span class="name">Olha</span><br><span class="role">you</span></span></div><div class="person"><span><span class="name">Iryna</span><br><span class="role">spouse</span></span></div></div><div class="person"><span><span class="name">Taras</span><br><span class="role">your sibling</span></span></div></div></div>
+          <div class="gen"><h2>Children</h2><div class="stack centered"><div class="family-block"><small>Next generation</small><div class="person"><span><span class="name">Danylo</span><br><span class="role">child</span></span></div></div></div></div>
+          <span class="legend">Household and sibling units are visually grouped</span>
+        </div>
+      </section>
+      <section class="view" id="focus">
+        <div class="diagram">
+          <svg viewBox="0 0 1168 470" preserveAspectRatio="none" aria-hidden="true"><path d="M190 190 H280 V250 H352 M190 340 H280 V250 H352 M455 250 H525 V175 H620 M525 250 V325 H620 M725 175 H800 V250 H890 M725 325 H800 V250 H890 M990 250 H1060 V200 H1130"/></svg>
+          <div class="gen"><h2>Earlier generations</h2><div class="stack"><div class="person"><span><span class="name">Olena</span><br><span class="role">grandparent</span></span></div><div class="person"><span><span class="name">Petro</span><br><span class="role">grandparent</span></span></div><div class="person"><span><span class="name">Anna</span><br><span class="role">grandparent</span></span></div><div class="person"><span><span class="name">Ivan</span><br><span class="role">grandparent</span></span></div></div></div>
+          <div class="gen"><h2>Parent generation</h2><div class="stack centered"><div class="person"><span><span class="name">Mykola</span><br><span class="role">your parent</span></span></div><div class="person"><span><span class="name">Nadiia</span><br><span class="role">spouse’s parent</span></span></div></div></div>
+          <div class="gen"><h2>Selected generation</h2><div class="stack centered"><div class="person selected"><span><span class="name">Olha</span><br><span class="role">you</span></span></div><div class="person"><span><span class="name">Iryna</span><br><span class="role">spouse</span></span></div><div class="person"><span><span class="name">Taras</span><br><span class="role">sibling</span></span></div></div></div>
+          <div class="gen"><h2>Later generations</h2><div class="stack"><div class="person"><span><span class="name">Danylo</span><br><span class="role">child</span></span></div></div></div>
+          <span class="legend">Selected generation stays centered; branches expand as needed</span>
+        </div>
+      </section>
+      <div class="description"><strong>All three share the same generation rule.</strong> The choice is how to present the uneven branch lengths: open columns, grouped family units, or a centered focus generation.</div>
+    </section>
+  </main>
+  <script>
+    const buttons = [...document.querySelectorAll('[data-view]')]
+    const views = [...document.querySelectorAll('.view')]
+    for (const button of buttons) button.addEventListener('click', () => {
+      for (const item of buttons) item.classList.toggle('active', item === button)
+      for (const view of views) view.classList.toggle('active', view.id === button.dataset.view)
+    })
+  </script>
+</body>
+</html>

@@ -220,6 +220,66 @@ describe('Vue Flow presentation adapter', () => {
     })
   })
 
+  it('aligns partner families by generation despite uneven ancestor depths', () => {
+    const personIds = {
+      self: '30000000-0000-4000-8000-000000000030',
+      spouse: '30000000-0000-4000-8000-000000000031',
+      sibling: '30000000-0000-4000-8000-000000000032',
+      parentA: '30000000-0000-4000-8000-000000000033',
+      parentB: '30000000-0000-4000-8000-000000000034',
+      spouseParentA: '30000000-0000-4000-8000-000000000035',
+      spouseParentB: '30000000-0000-4000-8000-000000000036',
+      grandparentA: '30000000-0000-4000-8000-000000000037',
+      grandparentB: '30000000-0000-4000-8000-000000000038',
+      spouseGrandparentA: '30000000-0000-4000-8000-000000000039',
+      spouseGrandparentB: '30000000-0000-4000-8000-000000000040',
+      greatGrandparent: '30000000-0000-4000-8000-000000000041',
+      child: '30000000-0000-4000-8000-000000000042'
+    }
+    const people = Object.entries(personIds).map(([givenName, id]) =>
+      personSchema.parse({ id, treeId, givenName, ...metadata() }))
+    const links = [
+      ['spouse', 'self', 'spouse'],
+      ['sibling', 'self', 'sibling'],
+      ['biological_parent', 'parentA', 'self'],
+      ['biological_parent', 'parentB', 'self'],
+      ['biological_parent', 'parentA', 'sibling'],
+      ['biological_parent', 'parentB', 'sibling'],
+      ['biological_parent', 'spouseParentA', 'spouse'],
+      ['biological_parent', 'spouseParentB', 'spouse'],
+      ['biological_parent', 'grandparentA', 'parentA'],
+      ['biological_parent', 'grandparentB', 'parentB'],
+      ['biological_parent', 'spouseGrandparentA', 'spouseParentA'],
+      ['biological_parent', 'spouseGrandparentB', 'spouseParentB'],
+      ['biological_parent', 'greatGrandparent', 'grandparentA'],
+      ['biological_parent', 'self', 'child'],
+      ['biological_parent', 'spouse', 'child']
+    ]
+    const relationships = links.map(([relationshipType, source, target], index) => relationshipSchema.parse({
+      id: `30000000-0000-4000-8000-${String(index + 50).padStart(12, '0')}`,
+      treeId,
+      relationshipType,
+      sourcePersonId: personIds[source as keyof typeof personIds],
+      targetPersonId: personIds[target as keyof typeof personIds],
+      ...metadata()
+    }))
+    const graph = toFamilyGraph(people, relationships, [], undefined, undefined, '', {}, true, 0, 'family-tree')
+    const positions = new Map(graph.nodes.map(node => [node.id, node.position]))
+    const assertSameGeneration = (...personKeys: (keyof typeof personIds)[]) => {
+      expect(new Set(personKeys.map(key => positions.get(personIds[key])?.x)).size).toBe(1)
+    }
+
+    assertSameGeneration('self', 'spouse', 'sibling')
+    assertSameGeneration('parentA', 'parentB', 'spouseParentA', 'spouseParentB')
+    assertSameGeneration('grandparentA', 'grandparentB', 'spouseGrandparentA', 'spouseGrandparentB')
+
+    const topByGeneration = new Map<number, number>()
+    for (const position of positions.values()) {
+      topByGeneration.set(position.x, Math.min(topByGeneration.get(position.x) ?? Number.POSITIVE_INFINITY, position.y))
+    }
+    expect(new Set(topByGeneration.values()).size).toBeGreaterThan(1)
+  })
+
   it('groups recorded spouse pairs and gives same-generation relationships separate edge lanes', () => {
     const siblingIds = ['30000000-0000-4000-8000-000000000020', '30000000-0000-4000-8000-000000000021', '30000000-0000-4000-8000-000000000022']
     const spouseIds = ['30000000-0000-4000-8000-000000000023', '30000000-0000-4000-8000-000000000024', '30000000-0000-4000-8000-000000000025']

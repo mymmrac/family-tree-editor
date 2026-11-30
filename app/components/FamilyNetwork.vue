@@ -2,8 +2,8 @@
 import { Background } from '@vue-flow/background'
 import { Controls } from '@vue-flow/controls'
 import { MiniMap } from '@vue-flow/minimap'
-import { Handle, Position, VueFlow, type Connection, type Node, type NodeMouseEvent, type XYPosition } from '@vue-flow/core'
-import { computed, ref } from 'vue'
+import { Handle, Position, VueFlow, type Connection, type Node, type NodeMouseEvent, type VueFlowStore, type XYPosition } from '@vue-flow/core'
+import { computed, nextTick, ref, watch } from 'vue'
 import type { Person, Relationship } from '../domain/family'
 import { toFamilyGraph } from '../presentation/vue-flow-adapter'
 
@@ -48,6 +48,7 @@ const graphFrame = ref<HTMLDivElement | null>(null)
 const contextMenuPosition = ref<[number, number] | null>(null)
 const contextMenuPersonId = ref<string>()
 const layoutVersion = ref(0)
+let flowStore: VueFlowStore | undefined
 const contextMenuStyle = computed(() => {
   const position = contextMenuPosition.value
   if (!position) return undefined
@@ -75,6 +76,37 @@ function saveNodePosition(event: { node: Node }): void {
   const { node } = event
   emit('updateNodePositions', { ...props.nodePositions, [node.id]: { ...node.position } })
 }
+
+function centerSelectedPerson(): void {
+  if (!props.selectedPersonId) return
+
+  const store = flowStore
+  const node = store?.findNode(props.selectedPersonId)
+  if (!store || !node) return
+
+  const zoom = store.getViewport().zoom
+
+  void store.setCenter(
+    node.computedPosition.x + node.dimensions.width / 2,
+    node.computedPosition.y + node.dimensions.height / 2,
+    { duration: 300, zoom }
+  )
+}
+
+async function initializeViewport(): Promise<void> {
+  await nextTick()
+  await flowStore?.fitView({ minZoom: 0.5, maxZoom: 0.5 })
+  centerSelectedPerson()
+}
+
+function onFlowInit(store: VueFlowStore): void {
+  flowStore = store
+  void initializeViewport()
+}
+
+watch(() => props.selectedPersonId, () => {
+  void nextTick(centerSelectedPerson)
+})
 
 function rearrange(): void {
   layoutVersion.value++
@@ -184,7 +216,7 @@ function livingStatusSymbol(status: string): string {
       connection-mode="loose"
       :nodes-draggable="layout === 'network'"
       :edges-focusable="true"
-      fit-view-on-init
+      @init="onFlowInit"
       @connect="createRelationship"
       @node-drag-stop="saveNodePosition"
       @node-click="selectNode"

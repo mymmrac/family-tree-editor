@@ -293,12 +293,43 @@ function familyTreePositions(people: Person[], relationships: Relationship[]): M
     return rootId
   }
 
+  const mergeGroups = (firstPersonId: string, secondPersonId: string): boolean => {
+    const firstRoot = findRoot(firstPersonId)
+    const secondRoot = findRoot(secondPersonId)
+    if (firstRoot === secondRoot) return false
+
+    parents.set(secondRoot, firstRoot)
+    return true
+  }
+
   for (const relationship of relationships) {
     if (relationshipStyles[relationship.relationshipType]?.directed !== false) continue
 
-    const sourceRoot = findRoot(relationship.sourcePersonId)
-    const targetRoot = findRoot(relationship.targetPersonId)
-    if (sourceRoot !== targetRoot) parents.set(targetRoot, sourceRoot)
+    mergeGroups(relationship.sourcePersonId, relationship.targetPersonId)
+  }
+
+  const parentRelationships = relationships.filter(relationship => parentRelationshipTypes.has(relationship.relationshipType))
+  let mergedParentGroups = true
+  while (mergedParentGroups) {
+    mergedParentGroups = false
+    const parentGroupsByChild = new Map<string, string[]>()
+
+    for (const relationship of parentRelationships) {
+      const parentGroup = findRoot(relationship.sourcePersonId)
+      const childGroup = findRoot(relationship.targetPersonId)
+      if (parentGroup === childGroup) continue
+
+      const childParentGroups = parentGroupsByChild.get(childGroup) || []
+      if (!childParentGroups.includes(parentGroup)) childParentGroups.push(parentGroup)
+      parentGroupsByChild.set(childGroup, childParentGroups)
+    }
+
+    for (const childParentGroups of parentGroupsByChild.values()) {
+      const firstParentGroup = childParentGroups[0]
+      for (const parentGroup of childParentGroups.slice(1)) {
+        if (mergeGroups(firstParentGroup, parentGroup)) mergedParentGroups = true
+      }
+    }
   }
 
   const groups = [...new Set(people.map(person => findRoot(person.id)))]
@@ -306,9 +337,7 @@ function familyTreePositions(people: Person[], relationships: Relationship[]): M
   const incomingCount = new Map(groups.map(group => [group, 0]))
   const parentLinks = new Set<string>()
 
-  for (const relationship of relationships) {
-    if (!parentRelationshipTypes.has(relationship.relationshipType)) continue
-
+  for (const relationship of parentRelationships) {
     const parentGroup = findRoot(relationship.sourcePersonId)
     const childGroup = findRoot(relationship.targetPersonId)
     const linkKey = `${parentGroup}:${childGroup}`
@@ -337,7 +366,6 @@ function familyTreePositions(people: Person[], relationships: Relationship[]): M
     for (const group of unresolvedGroups) generations.set(group, nextGeneration)
   }
 
-  const generationRows = new Map<number, number>()
   const positions = new Map<string, XYPosition>()
   const relatedPeople = new Set(relationships.flatMap(relationship => [relationship.sourcePersonId, relationship.targetPersonId]))
   const peopleById = new Map(people.map(person => [person.id, person]))
@@ -394,12 +422,20 @@ function familyTreePositions(people: Person[], relationships: Relationship[]): M
     .filter(person => relatedPeople.has(person.id))
     .map(person => generations.get(findRoot(person.id)) || 0))
   const isolatedColumn = relatedPeople.size ? rightmostGeneration + 1 : 0
+  const peopleByGeneration = new Map<number, Person[]>()
 
   for (const person of orderedPeople) {
     const generation = relatedPeople.has(person.id) ? generations.get(findRoot(person.id)) || 0 : isolatedColumn
-    const row = generationRows.get(generation) || 0
-    positions.set(person.id, { x: generation * 300, y: row * 120 })
-    generationRows.set(generation, row + 1)
+    const generationPeople = peopleByGeneration.get(generation) || []
+    generationPeople.push(person)
+    peopleByGeneration.set(generation, generationPeople)
+  }
+
+  for (const [generation, generationPeople] of peopleByGeneration) {
+    const firstRow = -(generationPeople.length - 1) * 60
+    generationPeople.forEach((person, row) => {
+      positions.set(person.id, { x: generation * 300, y: firstRow + row * 120 })
+    })
   }
 
   return positions
