@@ -86,6 +86,20 @@ export function peopleWithinRelationshipHops(
   return [peopleById.get(focusPersonId)!, ...people.filter(person => person.id !== focusPersonId && distances.has(person.id))]
 }
 
+export function retainUnchangedGraphPeople(
+  previous: Person[] | undefined, next: Person[], personLabel: (person: Person) => string
+): Person[] {
+  if (!previous || previous.length !== next.length) return next
+
+  const isUnchanged = next.every((person, index) => {
+    const previousPerson = previous[index]
+    return previousPerson.id === person.id && personLabel(previousPerson) === personLabel(person) &&
+      previousPerson.gender === person.gender && previousPerson.livingStatus === person.livingStatus
+  })
+
+  return isUnchanged ? previous : next
+}
+
 function layoutPositions(
   people: Person[], relationships: Relationship[], savedPositions: Record<string, XYPosition>, layoutSeed: number
 ): Map<string, XYPosition> {

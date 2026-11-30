@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { MarkerType } from '@vue-flow/core'
 import { personSchema, relationshipSchema } from '../app/domain/family'
-import { peopleWithinRelationshipHops, toFamilyGraph } from '../app/presentation/vue-flow-adapter'
+import { peopleWithinRelationshipHops, retainUnchangedGraphPeople, toFamilyGraph } from '../app/presentation/vue-flow-adapter'
 
 const treeId = '30000000-0000-4000-8000-000000000001'
 const personOneId = '30000000-0000-4000-8000-000000000002'
@@ -97,6 +97,26 @@ describe('Vue Flow presentation adapter', () => {
       .toEqual([personOneId, personTwoId, '30000000-0000-4000-8000-000000000006'])
     expect(peopleWithinRelationshipHops(people, relationships, personOneId, 2, ['partner']).map(person => person.id))
       .toEqual([personOneId])
+  })
+
+  it('reuses graph people when edits do not affect node rendering', () => {
+    const person = personSchema.parse({ id: personOneId, treeId, givenName: 'Ada', occupation: 'Mathematician', ...metadata() })
+    const previous = [person]
+    const next = [{ ...person, occupation: 'Writer', notes: 'Updated notes' }]
+
+    expect(retainUnchangedGraphPeople(previous, next, item => item.givenName)).toBe(previous)
+  })
+
+  it.each([
+    ['display label', { givenName: 'Augusta' }],
+    ['gender', { gender: 'female' as const }],
+    ['living status', { livingStatus: 'deceased' as const }]
+  ])('replaces graph people when %s changes', (_change, update) => {
+    const person = personSchema.parse({ id: personOneId, treeId, givenName: 'Ada', ...metadata() })
+    const previous = [person]
+    const next = [{ ...person, ...update }]
+
+    expect(retainUnchangedGraphPeople(previous, next, item => item.givenName)).toBe(next)
   })
 
   it('uses saved positions and can omit people isolated by visible relationship filters', () => {

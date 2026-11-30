@@ -7,7 +7,7 @@ import TagInput from './TagInput.vue'
 import { dateFromDraft, dateToDraft, formatGenealogicalDate } from '../presentation/genealogical-dates'
 import { isEditPersonShortcut } from '../presentation/keyboard-shortcuts'
 import { relationshipDisplayKey, relationshipSection, type RelationshipSection } from '../presentation/relationship-display'
-import { peopleWithinRelationshipHops } from '../presentation/vue-flow-adapter'
+import { peopleWithinRelationshipHops, retainUnchangedGraphPeople } from '../presentation/vue-flow-adapter'
 import {
   deleteCustomField,
   deleteEvent,
@@ -114,16 +114,18 @@ const visiblePeople = computed(() => {
     .filter(Boolean).join(' ').toLocaleLowerCase(locale.value).includes(query))
 })
 const visiblePeoplePage = computed(() => visiblePeople.value.slice(0, peopleDisplayLimit.value))
-const graphPeople = computed(() => {
-  if (!focusedView.value || !selectedPersonId.value) return visiblePeople.value.slice(0, 250)
-  return peopleWithinRelationshipHops(
-    visiblePeople.value, relationships.value, selectedPersonId.value, focusHops.value, hiddenRelationshipTypes.value
-  ).slice(0, 250)
+const graphPeople = computed(previous => {
+  const next = !focusedView.value || !selectedPersonId.value
+    ? visiblePeople.value.slice(0, 250)
+    : peopleWithinRelationshipHops(
+      visiblePeople.value, relationships.value, selectedPersonId.value, focusHops.value, hiddenRelationshipTypes.value
+    ).slice(0, 250)
+  return retainUnchangedGraphPeople(previous, next, graphPersonLabel)
 })
 const graphIsLimited = computed(() => graphPeople.value.length === 250 && visiblePeople.value.length > graphPeople.value.length)
 const relationshipLabels = computed(() => Object.fromEntries(visibleRelationshipTypes.value.map(type => [type, relationshipTypeLabel(type)])))
 const personLabels = computed(() => Object.fromEntries(graphPeople.value.map(person => [
-  person.id, [displayName(person), personLifeDates(person)].filter(Boolean).join('\n')
+  person.id, graphPersonLabel(person)
 ])))
 const visibleRelationshipTypes = computed(() => [...new Set([
   ...relationshipTypes.filter(type => type !== 'custom'),
@@ -171,6 +173,10 @@ function displayDate(date?: GenealogicalDate): string {
 
 function personLifeDates(person: Person): string {
   return [person.birthDate, person.deathDate].filter(Boolean).map(displayDate).join(' – ')
+}
+
+function graphPersonLabel(person: Person): string {
+  return [displayName(person), personLifeDates(person)].filter(Boolean).join('\n')
 }
 
 function displayDetailValue(value: unknown): string {
@@ -336,12 +342,12 @@ async function refreshMediaUrls(): Promise<void> {
   mediaUrls.value = nextUrls
 }
 
-async function safely(action: () => Promise<void>): Promise<void> {
+async function safely(action: () => Promise<void>, refreshWorkspace = true): Promise<void> {
   errorMessage.value = ''
   notice.value = ''
   try {
     await action()
-    await refresh()
+    if (refreshWorkspace) await refresh()
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error)
     errorMessage.value = t('errors.save', { reason })
@@ -376,7 +382,7 @@ async function savePersonDraft(): Promise<void> {
   await safely(async () => {
     const existing = people.value.find(person => person.id === personDraft.id)
     const now = new Date().toISOString()
-    await savePerson({
+    const savedPerson = await savePerson({
       id: personId, treeId: activeTreeId.value,
       givenName: personDraft.givenName.trim(), middleName: personDraft.middleName || undefined,
       familyName: personDraft.familyName || undefined, birthName: personDraft.birthName || undefined,
@@ -393,9 +399,13 @@ async function savePersonDraft(): Promise<void> {
       tags: [...personDraft.tags], customFields: { ...customValues }, sourceIds: [...personDraft.sourceIds],
       createdAt: existing?.createdAt || now, updatedAt: now
     })
+    people.value = existing
+      ? people.value.map(person => person.id === savedPerson.id ? savedPerson : person)
+      : [...people.value, savedPerson]
     selectedPersonId.value = personId
     panel.value = null
-  })
+    await updateStorageEstimate()
+  }, false)
 }
 
 function openPerson(person?: Person): void {
