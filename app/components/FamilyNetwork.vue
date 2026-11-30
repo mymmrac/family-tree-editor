@@ -86,6 +86,11 @@ function selectNode(event: { node: { id: string } }): void {
   emit('selectPerson', event.node.id)
 }
 
+function deselectNode(): void {
+  closeContextMenu()
+  emit('selectPerson', '')
+}
+
 function updateFilter(type: string, event: Event): void {
   emit('toggleRelationshipType', type, (event.target as HTMLInputElement).checked)
 }
@@ -168,7 +173,7 @@ function createRelationship(connection: Connection): void {
       @node-drag-stop="saveNodePosition"
       @node-click="selectNode"
       @node-context-menu="openNodeContextMenu"
-      @pane-click="closeContextMenu"
+      @pane-click="deselectNode"
       @pane-context-menu="openContextMenu"
     >
       <template #node-default="{ data }">

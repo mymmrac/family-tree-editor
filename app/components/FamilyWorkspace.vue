@@ -351,11 +351,12 @@ async function createAdditionalTree(): Promise<void> {
 
 async function savePersonDraft(): Promise<void> {
   if (!activeTreeId.value) return
+  const personId = personDraft.id || crypto.randomUUID()
   await safely(async () => {
     const existing = people.value.find(person => person.id === personDraft.id)
     const now = new Date().toISOString()
     await savePerson({
-      id: personDraft.id || crypto.randomUUID(), treeId: activeTreeId.value,
+      id: personId, treeId: activeTreeId.value,
       givenName: personDraft.givenName.trim(), middleName: personDraft.middleName || undefined,
       familyName: personDraft.familyName || undefined, birthName: personDraft.birthName || undefined,
       preferredName: personDraft.preferredName || undefined, aliases: personDraft.aliases.split(',').map(value => value.trim()).filter(Boolean),
@@ -371,6 +372,7 @@ async function savePersonDraft(): Promise<void> {
       tags: [...personDraft.tags], customFields: { ...customValues }, sourceIds: [...personDraft.sourceIds],
       createdAt: existing?.createdAt || now, updatedAt: now
     })
+    selectedPersonId.value = personId
     panel.value = null
   })
 }
@@ -678,7 +680,8 @@ async function confirmRestore(): Promise<void> {
 
 async function selectVisualizerPerson(id: string): Promise<void> {
   selectedPersonId.value = id
-  if (!visiblePeople.value.some(person => person.id === id)) searchQuery.value = ''
+  if (!id) focusedView.value = false
+  else if (!visiblePeople.value.some(person => person.id === id)) searchQuery.value = ''
   await refreshMediaUrls()
 }
 
