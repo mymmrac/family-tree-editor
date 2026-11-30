@@ -25,9 +25,6 @@ const props = defineProps<{
   focusHopsLabel: string
   showIsolatedLabel: string
   rearrangeLabel: string
-  directionLegendLabel: string
-  oneWayLabel: string
-  mutualLabel: string
   canvasMenuLabel: string
   addPersonLabel: string
   addRelationshipLabel: string
@@ -180,11 +177,6 @@ function livingStatusSymbol(status: string): string {
       </label>
     </div>
     <p v-if="showLargeGraphHint" class="graph-hint">{{ largeGraphHint }}</p>
-    <div class="direction-legend" :aria-label="directionLegendLabel">
-      <span>{{ directionLegendLabel }}</span>
-      <span><strong aria-hidden="true">→</strong>{{ oneWayLabel }}</span>
-      <span><strong aria-hidden="true">↔</strong>{{ mutualLabel }}</span>
-    </div>
     <VueFlow
       :key="`${layout}:${focused ? selectedPersonId : 'all'}:${layoutVersion}`"
       :nodes="graph.nodes"
@@ -279,14 +271,11 @@ function livingStatusSymbol(status: string): string {
 .relationship-filters label { display: flex; align-items: center; gap: .5rem; color: var(--color-text-muted); }
 .relationship-filters input { width: 16px; min-width: 16px; height: 16px; min-height: 16px; margin: 0; padding: 0; accent-color: var(--color-accent); }
 .relationship-filters select { min-height: 30px; padding: .2rem .4rem; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-bg); color: var(--color-text); }
-.graph-actions { position: absolute; z-index: 4; top: 72px; right: 12px; }
+.graph-actions { position: absolute; z-index: 4; top: 12px; right: 12px; }
 .graph-actions button { min-height: 32px; padding: .3rem .6rem; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-text); font-size: var(--font-size-caption); }
-.direction-legend { position: absolute; z-index: 4; top: 12px; right: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .7rem; max-width: 220px; padding: .55rem .7rem; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-text-muted); font-size: var(--font-size-caption); }
-.direction-legend > span:first-child { color: var(--color-text-heading-soft); font-weight: var(--font-weight-medium); flex-basis: 100%; }
-.direction-legend strong { margin-right: .25rem; color: var(--color-accent); font-size: var(--font-size-ui); }
 .graph-context-menu { --context-menu-x: 0px; --context-menu-y: 0px; position: absolute; z-index: 6; top: var(--context-menu-y); left: var(--context-menu-x); min-width: 180px; padding: .3rem; border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); background: var(--color-surface-elevated); }
 .graph-context-menu button { width: 100%; min-height: 36px; border: 0; border-radius: var(--radius-sm); background: transparent; text-align: left; }
 .graph-context-menu button:hover { background: var(--color-hover-surface); }
 .graph-hint { position: absolute; z-index: 3; top: 1rem; left: 50%; max-width: min(360px, calc(100% - 230px)); margin: 0; padding: .55rem .85rem; transform: translateX(-50%); border: 1px solid var(--color-border); border-radius: var(--radius-pill); background: var(--color-surface); color: var(--color-text-muted); font-size: var(--font-size-caption); text-align: center; pointer-events: none; }
-@media (max-width: 700px) { .graph-frame { min-height: 420px; }.relationship-filters { top: 8px; left: 8px; max-width: 160px; max-height: 45%; }.direction-legend { top: auto; right: 8px; bottom: 8px; max-width: calc(100% - 180px); }.graph-hint { top: 8px; right: 8px; left: auto; max-width: calc(100% - 180px); transform: none; }:deep(.vue-flow__minimap) { display: none; } }
+@media (max-width: 700px) { .graph-frame { min-height: 420px; }.relationship-filters { top: 8px; left: 8px; max-width: 160px; max-height: 45%; }.graph-hint { top: 8px; right: 8px; left: auto; max-width: calc(100% - 180px); transform: none; }:deep(.vue-flow__minimap) { display: none; } }
 </style>

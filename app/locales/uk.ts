@@ -153,9 +153,6 @@ export default {
         unsupported: "Попередній перегляд недоступний. Оригінал збережено.",
     },
     graph: {
-        directionLegend: "Напрямок зв’язку",
-        oneWay: "Односторонній",
-        mutual: "Взаємний",
         canvasMenu: "Дії на полотні",
         focusHops: "Кількість кроків фокуса",
         showIsolated: "Показувати ізольованих осіб",

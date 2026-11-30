@@ -153,9 +153,6 @@ export default {
         unsupported: "Preview unavailable. The original file is preserved.",
     },
     graph: {
-        directionLegend: "Relation direction",
-        oneWay: "One-way",
-        mutual: "Mutual",
         canvasMenu: "Canvas actions",
         focusHops: "Focus connections",
         showIsolated: "Show isolated people",
