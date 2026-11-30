@@ -7,6 +7,7 @@ import TagInput from './TagInput.vue'
 import { dateFromDraft, dateToDraft, formatGenealogicalDate } from '../presentation/genealogical-dates'
 import { isEditPersonShortcut } from '../presentation/keyboard-shortcuts'
 import { relationshipDisplayKey, relationshipSection, type RelationshipSection } from '../presentation/relationship-display'
+import { sortRelationshipTypesByFrequency } from '../presentation/relationship-type-order'
 import { peopleWithinRelationshipHops, retainUnchangedGraphPeople } from '../presentation/vue-flow-adapter'
 import {
   deleteCustomField,
@@ -127,10 +128,11 @@ const relationshipLabels = computed(() => Object.fromEntries(visibleRelationship
 const personLabels = computed(() => Object.fromEntries(graphPeople.value.map(person => [
   person.id, graphPersonLabel(person)
 ])))
-const visibleRelationshipTypes = computed(() => [...new Set([
+const relationshipTypesByFrequency = computed(() => sortRelationshipTypesByFrequency(relationshipTypes, relationships.value))
+const visibleRelationshipTypes = computed(() => sortRelationshipTypesByFrequency([...new Set([
   ...relationshipTypes.filter(type => type !== 'custom'),
   ...relationships.value.map(relationship => relationship.relationshipType)
-])])
+])], relationships.value))
 const timelineEvents = computed(() => [...events.value].sort((a, b) => eventSortDate(a).localeCompare(eventSortDate(b))))
 const personFields = computed(() => customFields.value.filter(field => field.target === 'person'))
 const relationshipFields = computed(() => customFields.value.filter(field => field.target === 'relationship'))
@@ -1113,7 +1115,7 @@ onBeforeUnmount(() => {
           <label><span>{{ t('relationships.source') }} <span class="required-marker" aria-hidden="true">*</span></span><select v-model="relationshipDraft.sourcePersonId" required><option v-for="person in people" :key="person.id" :value="person.id">{{ displayName(person) }}</option></select></label>
           <label><span>{{ t('relationships.target') }} <span class="required-marker" aria-hidden="true">*</span></span><select v-model="relationshipDraft.targetPersonId" required><option v-for="person in people.filter(item => item.id !== relationshipDraft.sourcePersonId)" :key="person.id" :value="person.id">{{ displayName(person) }}</option></select></label>
           <button class="text-button swap-people" type="button" :disabled="!relationshipDraft.sourcePersonId || !relationshipDraft.targetPersonId" @click="swapRelationshipPeople"><svg class="swap-people-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3l4 4-4 4"/><path d="M4 7h16"/><path d="M8 21l-4-4 4-4"/><path d="M20 17H4"/></svg>{{ t('relationships.swapPeople') }}</button>
-          <label>{{ t('relationships.type') }}<select v-model="relationshipDraft.relationshipType"><option v-for="type in relationshipTypes" :key="type" :value="type">{{ t(`relationships.${type}`) }}</option></select></label>
+          <label>{{ t('relationships.type') }}<select v-model="relationshipDraft.relationshipType"><option v-for="type in relationshipTypesByFrequency" :key="type" :value="type">{{ t(`relationships.${type}`) }}</option></select></label>
           <label v-if="relationshipDraft.relationshipType === 'custom'"><span>{{ t('relationships.customType') }} <span class="required-marker" aria-hidden="true">*</span></span><input v-model="relationshipDraft.customType" pattern="[a-z][a-z0-9_]*" required></label>
           <div class="form-grid"><label>{{ t('relationships.startDate') }}<input v-model="relationshipDraft.startDate" type="text" :placeholder="t('common.dateHint')"></label><label>{{ t('relationships.endDate') }}<input v-model="relationshipDraft.endDate" type="text" :placeholder="t('common.dateHint')"></label></div>
           <label>{{ t('relationships.notes') }}<textarea v-model="relationshipDraft.notes" rows="3" /></label>
