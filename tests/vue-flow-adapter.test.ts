@@ -111,6 +111,15 @@ describe('Vue Flow presentation adapter', () => {
     expect(graph.nodes[0].position).not.toBe(savedPosition)
   })
 
+  it('places automatically laid out network nodes farther apart', () => {
+    const { people, relationships } = graphRecords()
+    const graph = toFamilyGraph(people.slice(0, 2), relationships.slice(0, 1))
+    const [firstNode, secondNode] = graph.nodes
+
+    expect(Math.hypot(firstNode.position.x - secondNode.position.x, firstNode.position.y - secondNode.position.y))
+      .toBeGreaterThan(250)
+  })
+
   it('rearranges automatically positioned nodes while preserving saved positions', () => {
     const { people, relationships } = graphRecords()
     const savedPosition = { x: 42, y: 84 }

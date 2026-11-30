@@ -88,6 +88,7 @@ export default {
         title: "Relationships",
         source: "Person",
         target: "Related person",
+        swapPeople: "Swap people",
         type: "Relationship type",
         customType: "Custom type identifier",
         startDate: "Start date",

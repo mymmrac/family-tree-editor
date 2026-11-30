@@ -88,6 +88,7 @@ export default {
         title: "Зв’язки",
         source: "Особа",
         target: "Пов’язана особа",
+        swapPeople: "Поміняти осіб місцями",
         type: "Тип зв’язку",
         customType: "Ідентифікатор власного типу",
         startDate: "Початок",

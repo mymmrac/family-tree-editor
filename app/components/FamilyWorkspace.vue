@@ -429,6 +429,12 @@ function openRelationshipFromConnection(sourcePersonId: string, targetPersonId: 
   openRelationship(undefined, sourcePersonId, targetPersonId)
 }
 
+function swapRelationshipPeople(): void {
+  const sourcePersonId = relationshipDraft.sourcePersonId
+  relationshipDraft.sourcePersonId = relationshipDraft.targetPersonId
+  relationshipDraft.targetPersonId = sourcePersonId
+}
+
 async function saveRelationshipDraft(): Promise<void> {
   if (!activeTreeId.value) return
   await safely(async () => {
@@ -1047,6 +1053,7 @@ onBeforeUnmount(() => {
         <form v-else-if="panel === 'relationship'" class="editor-form" @submit.prevent="saveRelationshipDraft">
           <label><span>{{ t('relationships.source') }} <span class="required-marker" aria-hidden="true">*</span></span><select v-model="relationshipDraft.sourcePersonId" required><option v-for="person in people" :key="person.id" :value="person.id">{{ displayName(person) }}</option></select></label>
           <label><span>{{ t('relationships.target') }} <span class="required-marker" aria-hidden="true">*</span></span><select v-model="relationshipDraft.targetPersonId" required><option v-for="person in people.filter(item => item.id !== relationshipDraft.sourcePersonId)" :key="person.id" :value="person.id">{{ displayName(person) }}</option></select></label>
+          <button class="text-button swap-people" type="button" :disabled="!relationshipDraft.sourcePersonId || !relationshipDraft.targetPersonId" @click="swapRelationshipPeople"><svg class="swap-people-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3l4 4-4 4"/><path d="M4 7h16"/><path d="M8 21l-4-4 4-4"/><path d="M20 17H4"/></svg>{{ t('relationships.swapPeople') }}</button>
           <label>{{ t('relationships.type') }}<select v-model="relationshipDraft.relationshipType"><option v-for="type in relationshipTypes" :key="type" :value="type">{{ t(`relationships.${type}`) }}</option></select></label>
           <label v-if="relationshipDraft.relationshipType === 'custom'"><span>{{ t('relationships.customType') }} <span class="required-marker" aria-hidden="true">*</span></span><input v-model="relationshipDraft.customType" pattern="[a-z][a-z0-9_]*" required></label>
           <div class="form-grid"><label>{{ t('relationships.startDate') }}<input v-model="relationshipDraft.startDate" type="text" :placeholder="t('common.dateHint')"></label><label>{{ t('relationships.endDate') }}<input v-model="relationshipDraft.endDate" type="text" :placeholder="t('common.dateHint')"></label></div>
@@ -1115,4 +1122,6 @@ onBeforeUnmount(() => {
 .tree-create label:has(:required)::before, .tree-create label:has(:required)::after, .editor-form label:has(:required)::before, .editor-form label:has(:required)::after { content: none; }
 .tree-create label:has(:required), .editor-form label:has(:required) { padding-left: 0; }
 .required-marker { color: var(--color-accent); font-weight: var(--font-weight-semibold); }
+.swap-people { display: inline-flex; align-items: center; gap: .35rem; align-self: flex-start; margin-top: -.3rem; }
+.swap-people-icon { width: 1em; height: 1em; flex: none; }
 </style>

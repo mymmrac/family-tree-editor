@@ -113,8 +113,8 @@ function layoutPositions(
     if (nearby.length) {
       const offset = index * 2.399 + layoutSeed * Math.PI / 4
       positions.set(person.id, {
-        x: nearby.reduce((total, position) => total + position.x, 0) / nearby.length + Math.cos(offset) * 150,
-        y: nearby.reduce((total, position) => total + position.y, 0) / nearby.length + Math.sin(offset) * 150
+        x: nearby.reduce((total, position) => total + position.x, 0) / nearby.length + Math.cos(offset) * 190,
+        y: nearby.reduce((total, position) => total + position.y, 0) / nearby.length + Math.sin(offset) * 190
       })
       return
     }
@@ -146,7 +146,7 @@ function layoutPositions(
         const dx = position.x - otherPosition.x
         const dy = position.y - otherPosition.y
         const distanceSquared = Math.max(dx * dx + dy * dy, 1)
-        const strength = 18000 / (distanceSquared * Math.sqrt(distanceSquared))
+        const strength = 30000 / (distanceSquared * Math.sqrt(distanceSquared))
         x += dx * strength
         y += dy * strength
       }
@@ -157,7 +157,7 @@ function layoutPositions(
         const dx = connectedPosition.x - position.x
         const dy = connectedPosition.y - position.y
         const distance = Math.max(Math.hypot(dx, dy), 1)
-        const strength = (distance - 230) * 0.018 / distance
+        const strength = (distance - 300) * 0.022 / distance
         x += dx * strength
         y += dy * strength
       }
