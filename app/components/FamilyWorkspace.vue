@@ -897,6 +897,7 @@ onBeforeUnmount(() => {
             :mutual-label="t('graph.mutual')"
             :canvas-menu-label="t('graph.canvasMenu')"
             :add-person-label="t('actions.addPerson')"
+            :add-relationship-label="t('actions.addRelationship')"
             :large-graph-hint="t('visualizer.largeGraph')"
             :show-large-graph-hint="graphIsLimited"
             @select-person="selectVisualizerPerson"
@@ -906,6 +907,7 @@ onBeforeUnmount(() => {
             @update-show-isolated-people="updateShowIsolatedPeople"
             @rearrange="rearrangeGraph"
             @add-person="openPerson()"
+            @add-relationship="openRelationship(undefined, $event)"
             @create-relationship="openRelationshipFromConnection"
           />
           <div v-else class="timeline-view">

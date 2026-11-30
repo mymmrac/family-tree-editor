@@ -30,6 +30,7 @@ const props = defineProps<{
   mutualLabel: string
   canvasMenuLabel: string
   addPersonLabel: string
+  addRelationshipLabel: string
   largeGraphHint: string
   showLargeGraphHint: boolean
 }>()
@@ -38,6 +39,7 @@ const emit = defineEmits<{
   (event: 'selectPerson', personId: string): void
   (event: 'toggleRelationshipType', type: string, checked: boolean): void
   (event: 'addPerson'): void
+  (event: 'addRelationship', sourcePersonId?: string): void
   (event: 'createRelationship', sourcePersonId: string, targetPersonId: string): void
   (event: 'updateFocusHops', hops: number): void
   (event: 'updateNodePositions', positions: Record<string, XYPosition>): void
@@ -47,6 +49,7 @@ const emit = defineEmits<{
 
 const graphFrame = ref<HTMLDivElement | null>(null)
 const contextMenuPosition = ref<[number, number] | null>(null)
+const contextMenuPersonId = ref<string>()
 const layoutVersion = ref(0)
 const contextMenuStyle = computed(() => {
   const position = contextMenuPosition.value
@@ -105,9 +108,10 @@ function updateShowIsolatedPeople(event: Event): void {
 
 function closeContextMenu(): void {
   contextMenuPosition.value = null
+  contextMenuPersonId.value = undefined
 }
 
-function openContextMenu(event: MouseEvent): void {
+function openContextMenu(event: MouseEvent, personId?: string): void {
   event.preventDefault()
 
   const frame = graphFrame.value as HTMLElement | null
@@ -115,7 +119,8 @@ function openContextMenu(event: MouseEvent): void {
 
   const bounds = frame.getBoundingClientRect()
   const maxLeft = Math.max(8, bounds.width - 188)
-  const maxTop = Math.max(8, bounds.height - 60)
+  const maxTop = Math.max(8, bounds.height - 100)
+  contextMenuPersonId.value = personId
   contextMenuPosition.value = [
     Math.min(Math.max(event.clientX - bounds.left, 8), maxLeft),
     Math.min(Math.max(event.clientY - bounds.top, 8), maxTop)
@@ -123,7 +128,13 @@ function openContextMenu(event: MouseEvent): void {
 }
 
 function openNodeContextMenu(event: NodeMouseEvent): void {
-  openContextMenu(event.event as MouseEvent)
+  openContextMenu(event.event as MouseEvent, event.node.id)
+}
+
+function addRelationshipFromContextMenu(): void {
+  const sourcePersonId = contextMenuPersonId.value
+  closeContextMenu()
+  emit('addRelationship', sourcePersonId)
 }
 
 function createRelationship(connection: Connection): void {
@@ -223,6 +234,7 @@ function livingStatusSymbol(status: string): string {
       :style="contextMenuStyle"
     >
       <button type="button" @click="emit('addPerson'); closeContextMenu()">{{ addPersonLabel }}</button>
+      <button type="button" :disabled="people.length < 2" @click="addRelationshipFromContextMenu">{{ addRelationshipLabel }}</button>
     </div>
   </div>
 </template>
