@@ -435,6 +435,21 @@ function swapRelationshipPeople(): void {
   relationshipDraft.targetPersonId = sourcePersonId
 }
 
+function handleFormEnter(event: KeyboardEvent): void {
+  if (event.defaultPrevented || event.isComposing) return
+
+  const target = event.target
+  if (target instanceof HTMLTextAreaElement) return
+  if (!(target instanceof HTMLInputElement || target instanceof HTMLSelectElement)) return
+  if (target instanceof HTMLInputElement && ['button', 'checkbox', 'color', 'file', 'image', 'radio', 'range', 'reset', 'submit'].includes(target.type)) return
+
+  const form = event.currentTarget
+  if (!(form instanceof HTMLFormElement)) return
+
+  event.preventDefault()
+  form.requestSubmit()
+}
+
 async function saveRelationshipDraft(): Promise<void> {
   if (!activeTreeId.value) return
   await safely(async () => {
@@ -784,6 +799,16 @@ watch(searchQuery, () => { peopleDisplayLimit.value = 200 })
 
 function handleKeydown(event: KeyboardEvent): void {
   if (event.key === 'Escape' && panel.value) panel.value = null
+
+  const target = event.target
+  const isTextEntryTarget = target instanceof HTMLElement &&
+    (target.isContentEditable || target.closest('input, textarea, select'))
+  if (
+    event.key.toLowerCase() !== 'e' || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
+    panel.value || isTextEntryTarget
+  ) return
+
+  if (selectedPerson.value) openPerson(selectedPerson.value)
 }
 
 onMounted(async () => {
@@ -825,7 +850,7 @@ onBeforeUnmount(() => {
     <section v-if="loading" class="empty-state"><p>{{ t('app.loading') }}</p></section>
     <section v-else-if="!trees.length" class="empty-state setup-state">
       <p class="eyebrow">{{ t('app.title') }}</p><h1>{{ t('tree.empty') }}</h1>
-      <form class="tree-create" @submit.prevent="createTree">
+      <form class="tree-create" @submit.prevent="createTree" @keydown.enter="handleFormEnter">
         <label><span>{{ t('tree.name') }} <span class="required-marker" aria-hidden="true">*</span></span><input v-model="treeDraft.name" required autofocus></label>
         <label>{{ t('tree.description') }}<textarea v-model="treeDraft.description" rows="3" /></label>
         <button class="primary" type="submit">{{ t('tree.create') }}</button>
@@ -1021,7 +1046,7 @@ onBeforeUnmount(() => {
       <section class="editor-modal" role="dialog" aria-modal="true" :aria-labelledby="`dialog-title-${panel}`">
         <div class="modal-heading"><h2 :id="`dialog-title-${panel}`">{{ panel === 'person' ? (personDraft.id ? t('actions.edit') : t('actions.addPerson')) : panel === 'relationship' ? t('actions.addRelationship') : panel === 'event' ? t('actions.addEvent') : panel === 'source' ? t('actions.addSource') : t('actions.addField') }}</h2><button type="button" :aria-label="t('actions.cancel')" @click="panel = null">×</button></div>
 
-        <form v-if="panel === 'person'" class="editor-form" @submit.prevent="savePersonDraft">
+        <form v-if="panel === 'person'" class="editor-form" @submit.prevent="savePersonDraft" @keydown.enter="handleFormEnter">
           <fieldset><legend>{{ t('people.title') }}</legend><div class="form-grid">
             <label><span>{{ t('people.givenName') }} <span class="required-marker" aria-hidden="true">*</span></span><input v-model="personDraft.givenName" autocomplete="given-name" required></label>
             <label>{{ t('people.middleName') }}<input v-model="personDraft.middleName"></label>
@@ -1052,7 +1077,7 @@ onBeforeUnmount(() => {
           <div class="modal-actions"><button type="button" @click="panel = null">{{ t('actions.cancel') }}</button><button class="primary" type="submit">{{ t('actions.save') }}</button></div>
         </form>
 
-        <form v-else-if="panel === 'relationship'" class="editor-form" @submit.prevent="saveRelationshipDraft">
+        <form v-else-if="panel === 'relationship'" class="editor-form" @submit.prevent="saveRelationshipDraft" @keydown.enter="handleFormEnter">
           <label><span>{{ t('relationships.source') }} <span class="required-marker" aria-hidden="true">*</span></span><select v-model="relationshipDraft.sourcePersonId" required><option v-for="person in people" :key="person.id" :value="person.id">{{ displayName(person) }}</option></select></label>
           <label><span>{{ t('relationships.target') }} <span class="required-marker" aria-hidden="true">*</span></span><select v-model="relationshipDraft.targetPersonId" required><option v-for="person in people.filter(item => item.id !== relationshipDraft.sourcePersonId)" :key="person.id" :value="person.id">{{ displayName(person) }}</option></select></label>
           <button class="text-button swap-people" type="button" :disabled="!relationshipDraft.sourcePersonId || !relationshipDraft.targetPersonId" @click="swapRelationshipPeople"><svg class="swap-people-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3l4 4-4 4"/><path d="M4 7h16"/><path d="M8 21l-4-4 4-4"/><path d="M20 17H4"/></svg>{{ t('relationships.swapPeople') }}</button>
@@ -1065,7 +1090,7 @@ onBeforeUnmount(() => {
           <div class="modal-actions"><button type="button" @click="panel = null">{{ t('actions.cancel') }}</button><button class="primary" type="submit">{{ t('actions.save') }}</button></div>
         </form>
 
-        <form v-else-if="panel === 'event'" class="editor-form" @submit.prevent="saveEventDraft">
+        <form v-else-if="panel === 'event'" class="editor-form" @submit.prevent="saveEventDraft" @keydown.enter="handleFormEnter">
           <label><span>{{ t('events.titleField') }} <span class="required-marker" aria-hidden="true">*</span></span><input v-model="eventDraft.title" required></label>
           <label>{{ t('events.type') }}<select v-model="eventDraft.type"><option v-for="type in eventTypeLabels" :key="type" :value="type">{{ eventTypeLabel(type) }}</option></select></label>
           <label v-if="eventDraft.type === 'custom'"><span>{{ t('events.customType') }} <span class="required-marker" aria-hidden="true">*</span></span><input v-model="eventDraft.customType" pattern="[a-z][a-z0-9_]*" required></label>
@@ -1077,13 +1102,13 @@ onBeforeUnmount(() => {
           <div class="modal-actions"><button type="button" @click="panel = null">{{ t('actions.cancel') }}</button><button class="primary" type="submit">{{ t('actions.save') }}</button></div>
         </form>
 
-        <form v-else-if="panel === 'source'" class="editor-form" @submit.prevent="saveSourceDraft">
+        <form v-else-if="panel === 'source'" class="editor-form" @submit.prevent="saveSourceDraft" @keydown.enter="handleFormEnter">
           <label><span>{{ t('sources.titleField') }} <span class="required-marker" aria-hidden="true">*</span></span><input v-model="sourceDraft.title" required></label><div class="form-grid"><label>{{ t('sources.author') }}<input v-model="sourceDraft.author"></label><label>{{ t('sources.publication') }}<input v-model="sourceDraft.publication"></label></div>
           <label>{{ t('sources.url') }}<input v-model="sourceDraft.url" type="url"></label><label>{{ t('sources.reference') }}<input v-model="sourceDraft.archiveReference"></label><label>{{ t('sources.notes') }}<textarea v-model="sourceDraft.notes" rows="3" /></label>
           <div class="modal-actions"><button type="button" @click="panel = null">{{ t('actions.cancel') }}</button><button class="primary" type="submit">{{ t('actions.save') }}</button></div>
         </form>
 
-        <form v-else class="editor-form" @submit.prevent="saveFieldDraft">
+        <form v-else class="editor-form" @submit.prevent="saveFieldDraft" @keydown.enter="handleFormEnter">
           <label><span>{{ t('custom.name') }} <span class="required-marker" aria-hidden="true">*</span></span><input v-model="fieldDraft.name" required></label><label><span>{{ t('custom.key') }} <span class="required-marker" aria-hidden="true">*</span></span><input v-model="fieldDraft.key" pattern="[a-z][a-z0-9_]*" required></label>
           <div class="form-grid"><label>{{ t('custom.target') }}<select v-model="fieldDraft.target"><option value="person">{{ t('people.title') }}</option><option value="relationship">{{ t('relationships.title') }}</option><option value="event">{{ t('events.title') }}</option><option value="media">{{ t('media.title') }}</option></select></label>
             <label>{{ t('custom.type') }}<select v-model="fieldDraft.type"><option v-for="type in ['text', 'long_text', 'number', 'date', 'boolean', 'choice', 'multi_choice', 'url']" :key="type" :value="type">{{ t(`custom.${type}`) }}</option></select></label></div>
