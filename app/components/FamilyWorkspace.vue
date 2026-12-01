@@ -11,6 +11,7 @@ import { relationshipDisplayKey, relationshipSection, type RelationshipSection }
 import { buildTimelineEntries, type TimelineEntry } from '../presentation/timeline'
 import { sortRelationshipTypesByFrequency } from '../presentation/relationship-type-order'
 import { peopleWithinRelationshipHops, retainUnchangedGraphPeople } from '../presentation/vue-flow-adapter'
+import { selectVerticalFamilyTreeBranch } from '../presentation/vertical-family-tree'
 import {
   deleteCustomField,
   deleteEvent,
@@ -50,6 +51,8 @@ const sources = ref<Source[]>([])
 const media = ref<Media[]>([])
 const customFields = ref<CustomFieldDefinition[]>([])
 const selectedPersonId = ref('')
+const verticalBranchRootId = ref('')
+const verticalBranchHistory = ref<string[]>([])
 const searchQuery = ref('')
 const peopleDisplayLimit = ref(200)
 const hiddenRelationshipTypes = ref<string[]>([])
@@ -58,7 +61,7 @@ const layoutSeed = ref(0)
 const nodePositions = ref<Record<string, XYPosition>>({})
 const showIsolatedPeople = ref(true)
 const focusedView = ref(false)
-const visualizer = ref<'network' | 'family-tree' | 'timeline'>('network')
+const visualizer = ref<'network' | 'family-tree' | 'vertical-family-tree' | 'timeline'>('network')
 const panel = ref<'person' | 'relationship' | 'event' | 'source' | 'field' | null>(null)
 const errorMessage = ref('')
 const notice = ref('')
@@ -146,6 +149,13 @@ const relationshipLabels = computed(() => Object.fromEntries(visibleRelationship
 const personLabels = computed(() => Object.fromEntries(graphPeople.value.map(person => [
   person.id, graphPersonLabel(person)
 ])))
+const verticalPersonLabels = computed(() => Object.fromEntries(people.value.map(person => [
+  person.id, graphPersonLabel(person)
+])))
+const verticalBranchPath = computed(() => [
+  ...verticalBranchHistory.value.filter(personId => people.value.some(person => person.id === personId)),
+  ...(people.value.some(person => person.id === verticalBranchRootId.value) ? [verticalBranchRootId.value] : [])
+])
 const relationshipTypesByFrequency = computed(() => sortRelationshipTypesByFrequency(relationshipTypes, relationships.value))
 const visibleRelationshipTypes = computed(() => sortRelationshipTypesByFrequency([...new Set([
   ...relationshipTypes.filter(type => type !== 'custom'),
@@ -304,6 +314,8 @@ async function refresh(): Promise<void> {
     media.value = []
     customFields.value = []
     selectedPersonId.value = ''
+    verticalBranchRootId.value = ''
+    verticalBranchHistory.value = []
     focusedView.value = false
     return
   }
@@ -311,7 +323,8 @@ async function refresh(): Promise<void> {
   visualizer.value = 'network'
   hiddenRelationshipTypes.value = []
   const preference = await getVisualizerPreference(treeId, 'workspace')
-  if (preference?.data.visualizer === 'timeline' || preference?.data.visualizer === 'network' || preference?.data.visualizer === 'family-tree') {
+  if (preference?.data.visualizer === 'timeline' || preference?.data.visualizer === 'network' ||
+    preference?.data.visualizer === 'family-tree' || preference?.data.visualizer === 'vertical-family-tree') {
     visualizer.value = preference.data.visualizer
   }
   const savedHiddenTypes = preference?.data?.hiddenRelationshipTypes
@@ -360,6 +373,15 @@ async function refresh(): Promise<void> {
     selectedPersonId.value = ''
     focusedView.value = false
   }
+  const savedBranchRoot = preference?.data?.verticalBranchRootId
+  verticalBranchRootId.value = typeof savedBranchRoot === 'string' && nextPeople.some(person => person.id === savedBranchRoot)
+    ? savedBranchRoot
+    : selectedPersonId.value || nextPeople[0]?.id || ''
+  const savedBranchHistory = preference?.data?.verticalBranchHistory
+  verticalBranchHistory.value = Array.isArray(savedBranchHistory)
+    ? savedBranchHistory.filter((personId): personId is string =>
+      typeof personId === 'string' && personId !== verticalBranchRootId.value && nextPeople.some(person => person.id === personId))
+    : []
   await refreshMediaUrls()
   await updateStorageEstimate()
 }
@@ -804,10 +826,34 @@ async function confirmRestore(): Promise<void> {
 }
 
 async function selectVisualizerPerson(id: string): Promise<void> {
+  if (visualizer.value === 'vertical-family-tree' && id &&
+    !selectVerticalFamilyTreeBranch(people.value, relationships.value, verticalBranchRootId.value).people.some(person => person.id === id)) {
+    openVerticalFamilyBranch(id)
+  }
   selectedPersonId.value = id
   if (!id) focusedView.value = false
   else if (!visiblePeople.value.some(person => person.id === id)) searchQuery.value = ''
   await refreshMediaUrls()
+}
+
+function openVerticalFamilyBranch(personId: string): void {
+  if (!personId || personId === verticalBranchRootId.value) return
+  verticalBranchHistory.value = [...verticalBranchPath.value]
+  verticalBranchRootId.value = personId
+  selectedPersonId.value = personId
+  focusedView.value = false
+  void persistVisualizerPreference()
+}
+
+function navigateVerticalFamilyBranch(personId: string): void {
+  const branchIndex = verticalBranchPath.value.indexOf(personId)
+  if (branchIndex < 0 || personId === verticalBranchRootId.value) return
+
+  verticalBranchHistory.value = verticalBranchPath.value.slice(0, branchIndex)
+  verticalBranchRootId.value = personId
+  selectedPersonId.value = personId
+  focusedView.value = false
+  void persistVisualizerPreference()
 }
 
 function focusSelectedPerson(): void {
@@ -850,8 +896,12 @@ function loadMorePeople(): void {
   peopleDisplayLimit.value += 200
 }
 
-function selectVisualizer(value: 'network' | 'family-tree' | 'timeline'): void {
+function selectVisualizer(value: 'network' | 'family-tree' | 'vertical-family-tree' | 'timeline'): void {
   visualizer.value = value
+  if (value === 'vertical-family-tree' && !people.value.some(person => person.id === verticalBranchRootId.value)) {
+    verticalBranchRootId.value = selectedPersonId.value || people.value[0]?.id || ''
+    verticalBranchHistory.value = []
+  }
   void persistVisualizerPreference()
 }
 
@@ -864,7 +914,9 @@ async function persistVisualizerPreference(): Promise<void> {
       focusHops: focusHops.value,
       layoutSeed: layoutSeed.value,
       nodePositions: nodePositions.value,
-      showIsolatedPeople: showIsolatedPeople.value
+      showIsolatedPeople: showIsolatedPeople.value,
+      verticalBranchRootId: verticalBranchRootId.value,
+      verticalBranchHistory: verticalBranchHistory.value
     })
   } catch (error) {
     errorMessage.value = t('errors.save', { reason: error instanceof Error ? error.message : String(error) })
@@ -1028,20 +1080,23 @@ onBeforeUnmount(() => {
             <div class="view-tabs" role="tablist" :aria-label="t('visualizer.title')">
               <button role="tab" :aria-selected="visualizer === 'network'" :class="{ active: visualizer === 'network' }" @click="selectVisualizer('network')">{{ t('visualizer.network') }}</button>
               <button role="tab" :aria-selected="visualizer === 'family-tree'" :class="{ active: visualizer === 'family-tree' }" @click="selectVisualizer('family-tree')">{{ t('visualizer.familyTree') }}</button>
+              <button role="tab" :aria-selected="visualizer === 'vertical-family-tree'" :class="{ active: visualizer === 'vertical-family-tree' }" @click="selectVisualizer('vertical-family-tree')">{{ t('visualizer.verticalFamilyTree') }}</button>
               <button role="tab" :aria-selected="visualizer === 'timeline'" :class="{ active: visualizer === 'timeline' }" @click="selectVisualizer('timeline')">{{ t('visualizer.timeline') }}</button>
             </div>
-            <button type="button" :disabled="(!selectedPersonId && !focusedView) || visualizer === 'timeline'" @click="focusedView ? showAllPeople() : focusSelectedPerson()">{{ focusedView ? t('actions.showAll') : t('actions.center') }}</button>
+            <button type="button" :disabled="(!selectedPersonId && !focusedView) || visualizer === 'timeline'" @click="visualizer === 'vertical-family-tree' ? openVerticalFamilyBranch(selectedPersonId) : focusedView ? showAllPeople() : focusSelectedPerson()">{{ visualizer === 'vertical-family-tree' ? t('visualizer.openBranch') : focusedView ? t('actions.showAll') : t('actions.center') }}</button>
           </div>
 
           <FamilyNetwork
             v-if="visualizer !== 'timeline'"
-            :layout="visualizer === 'family-tree' ? 'family-tree' : 'network'"
-            :people="graphPeople"
+            :layout="visualizer === 'family-tree' ? 'family-tree' : visualizer === 'vertical-family-tree' ? 'vertical-family-tree' : 'network'"
+            :branch-root-id="verticalBranchRootId"
+            :branch-path="verticalBranchPath"
+            :people="visualizer === 'vertical-family-tree' ? people : graphPeople"
             :relationships="relationships"
             :relationship-types="visibleRelationshipTypes"
             :hidden-relationship-types="hiddenRelationshipTypes"
             :relationship-labels="relationshipLabels"
-            :person-labels="personLabels"
+            :person-labels="visualizer === 'vertical-family-tree' ? verticalPersonLabels : personLabels"
             :selected-person-id="selectedPersonId"
             :focused="focusedView"
             :focus-hops="focusHops"
@@ -1049,6 +1104,8 @@ onBeforeUnmount(() => {
             :node-positions="nodePositions"
             :show-isolated-people="showIsolatedPeople"
             :filters-label="t('visualizer.filters')"
+            :branch-navigation-label="t('visualizer.branchNavigation')"
+            :open-branch-label="t('visualizer.openBranch')"
             :focus-hops-label="t('graph.focusHops')"
             :show-isolated-label="t('graph.showIsolated')"
             :rearrange-label="t('graph.rearrange')"
@@ -1056,8 +1113,10 @@ onBeforeUnmount(() => {
             :add-person-label="t('actions.addPerson')"
             :add-relationship-label="t('actions.addRelationship')"
             :large-graph-hint="t('visualizer.largeGraph')"
-            :show-large-graph-hint="graphIsLimited"
+            :show-large-graph-hint="visualizer !== 'vertical-family-tree' && graphIsLimited"
             @select-person="selectVisualizerPerson"
+            @open-branch="openVerticalFamilyBranch"
+            @navigate-branch="navigateVerticalFamilyBranch"
             @toggle-relationship-type="toggleRelationshipType"
             @update-focus-hops="updateFocusHops"
             @update-node-positions="updateNodePositions"

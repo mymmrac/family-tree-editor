@@ -21,8 +21,12 @@ const props = defineProps<{
   layoutSeed: number
   nodePositions: Record<string, XYPosition>
   showIsolatedPeople: boolean
-  layout: 'network' | 'family-tree'
+  layout: 'network' | 'family-tree' | 'vertical-family-tree'
+  branchRootId: string
+  branchPath: string[]
   filtersLabel: string
+  branchNavigationLabel: string
+  openBranchLabel: string
   focusHopsLabel: string
   showIsolatedLabel: string
   rearrangeLabel: string
@@ -35,6 +39,8 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   (event: 'selectPerson', personId: string): void
+  (event: 'openBranch', personId: string): void
+  (event: 'navigateBranch', personId: string): void
   (event: 'toggleRelationshipType', type: string, checked: boolean): void
   (event: 'addPerson'): void
   (event: 'addRelationship', sourcePersonId?: string): void
@@ -71,7 +77,8 @@ const graph = computed(() => toFamilyGraph(
   props.nodePositions,
   props.showIsolatedPeople,
   props.layoutSeed,
-  props.layout
+  props.layout,
+  props.branchRootId
 ))
 
 function saveNodePosition(event: { node: Node }): void {
@@ -225,6 +232,13 @@ function familyTreePath(edge: {
 
 <template>
   <div ref="graphFrame" class="graph-frame" @keydown.esc="closeContextMenu">
+    <nav v-if="layout === 'vertical-family-tree' && branchPath.length > 1" class="branch-navigation" :aria-label="branchNavigationLabel">
+      <template v-for="(personId, index) in branchPath" :key="personId">
+        <button v-if="index < branchPath.length - 1" type="button" @click="emit('navigateBranch', personId)">{{ personLabels[personId] || personId }}</button>
+        <span v-else>{{ personLabels[personId] || personId }}</span>
+        <span v-if="index < branchPath.length - 1" class="branch-separator" aria-hidden="true">›</span>
+      </template>
+    </nav>
     <div class="relationship-filters">
       <span>{{ filtersLabel }}</span>
       <label v-for="type in relationshipTypes" :key="type">
@@ -244,7 +258,7 @@ function familyTreePath(edge: {
     </div>
     <p v-if="showLargeGraphHint" class="graph-hint">{{ largeGraphHint }}</p>
     <VueFlow
-      :key="`${layout}:${focused ? selectedPersonId : 'all'}:${layoutVersion}`"
+      :key="`${layout}:${layout === 'vertical-family-tree' ? branchRootId : focused ? selectedPersonId : 'all'}:${layoutVersion}`"
       :nodes="graph.nodes"
       :edges="graph.edges"
       connection-mode="loose"
@@ -274,6 +288,15 @@ function familyTreePath(edge: {
         />
       </template>
       <template #node-default="{ data }">
+        <button
+          v-if="layout === 'vertical-family-tree' && data.hiddenBranchCount"
+          class="node-branch"
+          type="button"
+          :aria-label="`${openBranchLabel}: ${data.label} (${data.hiddenBranchCount})`"
+          :title="openBranchLabel"
+          @mousedown.stop
+          @click.stop="emit('openBranch', data.personId)"
+        ><span /><span /></button>
         <Handle id="top" type="target" :position="Position.Top" />
         <Handle id="left" type="target" :position="Position.Left" />
         <span class="node-symbols">
@@ -314,6 +337,10 @@ function familyTreePath(edge: {
 
 <style scoped>
 .graph-frame { position: relative; min-height: 480px; flex: 1; background: var(--color-bg); --vf-node-bg: var(--color-surface); --vf-node-text: var(--color-text); --vf-node-color: var(--color-border-strong); --vf-connection-path: var(--color-accent); --vf-handle: var(--color-accent); --vf-box-shadow: var(--color-accent-glow-12); }
+.branch-navigation { position: absolute; z-index: 5; top: 12px; left: 50%; display: flex; align-items: center; gap: .45rem; max-width: calc(100% - 360px); padding: .45rem .7rem; transform: translateX(-50%); overflow: auto; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-text-muted); font-size: var(--font-size-caption); white-space: nowrap; }
+.branch-navigation button { min-height: 24px; padding: 0; border: 0; background: transparent; color: var(--color-accent); }
+.branch-navigation button:hover { text-decoration: underline; }
+.branch-separator { color: var(--color-text-dim); }
 :deep(.vue-flow) { background: var(--color-bg); }
 :deep(.vue-flow__node) { display: flex; min-width: 140px; max-width: 220px; align-items: center; gap: .55rem; padding: .65rem .75rem; border: 1px solid var(--color-border-strong); border-radius: var(--radius-lg); background: var(--color-surface); color: var(--color-text); text-align: left; white-space: pre-line; box-shadow: var(--color-inset-highlight) 1px 1px 0 0 inset; transition: border-color var(--transition-fast), background var(--transition-fast); }
 :deep(.node-symbols) { display: flex; flex: 0 0 1.1rem; flex-direction: column; align-items: center; gap: .2rem; }
@@ -328,6 +355,11 @@ function familyTreePath(edge: {
 :deep(.node-status-unknown) { color: var(--color-text-dim); }
 :deep(.node-label) { min-width: 0; overflow-wrap: anywhere; }
 :deep(.vue-flow__node.selected) { border-color: var(--color-accent); background: var(--color-surface-elevated); }
+:deep(.vue-flow__node.person-gender-female:not(.selected)) { border-color: #8a536b; }
+:deep(.vue-flow__node.person-gender-male:not(.selected)) { border-color: #426b8a; }
+:deep(.node-branch) { position: absolute; top: -15px; left: 50%; z-index: 5; display: flex; height: 12px; min-height: 12px; align-items: center; gap: 2px; padding: 1px 3px; transform: translateX(-50%); border: 0; border-radius: 3px; background: var(--color-surface-elevated); }
+:deep(.node-branch span) { width: 10px; height: 7px; border: 1px solid var(--color-text-dim); border-radius: 2px; background: var(--color-border-strong); }
+:deep(.node-branch:hover span) { border-color: var(--color-accent); background: var(--color-accent-surface); }
 :deep(.vue-flow__node.filtered-out) { opacity: .5; }
 :deep(.vue-flow__node.selectable:hover) { box-shadow: var(--color-inset-highlight) 1px 1px 0 0 inset; }
 :deep(.vue-flow__handle) { width: 16px; height: 16px; border: 2px solid var(--color-surface); }

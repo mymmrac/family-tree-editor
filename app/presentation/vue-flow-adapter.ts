@@ -1,5 +1,6 @@
 import { MarkerType, type Edge, type Node, type XYPosition } from '@vue-flow/core'
 import type { Person, Relationship } from '../domain/family'
+import { selectVerticalFamilyTreeBranch, verticalFamilyTreeRelationships } from './vertical-family-tree'
 
 export const relationshipStyles: Record<string, { directed: boolean; style?: Record<string, string> }> = {
   biological_parent: { directed: true },
@@ -443,6 +444,17 @@ function familyTreePositions(people: Person[], relationships: Relationship[]): M
   return positions
 }
 
+function verticalFamilyTreePositions(people: Person[], relationships: Relationship[]): Map<string, XYPosition> {
+  const horizontalPositions = familyTreePositions(people, relationships)
+  const positions = new Map<string, XYPosition>()
+
+  for (const [personId, position] of horizontalPositions) {
+    positions.set(personId, { x: position.y * 2.1, y: position.x * 0.6 })
+  }
+
+  return positions
+}
+
 function handlePosition(position: XYPosition, side: HandleSide): XYPosition {
   switch (side) {
     case 'top': return { x: position.x + nodeWidth / 2, y: position.y }
@@ -620,19 +632,35 @@ export function toFamilyGraph(
   positions: Record<string, XYPosition> = {},
   showIsolatedPeople = true,
   layoutSeed = 0,
-  layout: 'network' | 'family-tree' = 'network'
+  layout: 'network' | 'family-tree' | 'vertical-family-tree' = 'network',
+  branchRootId = ''
 ): { nodes: Node[]; edges: Edge[] } {
   const peopleById = new Set(people.map(person => person.id))
-  const visibleRelationships = relationships.filter(relationship =>
+  const filteredRelationships = relationships.filter(relationship =>
     !hiddenTypes.includes(relationship.relationshipType) &&
     peopleById.has(relationship.sourcePersonId) && peopleById.has(relationship.targetPersonId)
   )
+  const verticalBranch = layout === 'vertical-family-tree'
+    ? selectVerticalFamilyTreeBranch(people, relationships, branchRootId || selectedPersonId)
+    : { people, hiddenBranchCounts: new Map<string, number>() }
+  const branchIds = new Set(verticalBranch.people.map(person => person.id))
+  const layoutRelationships = layout === 'vertical-family-tree'
+    ? verticalFamilyTreeRelationships(filteredRelationships)
+    : filteredRelationships
+  const visibleRelationships = layoutRelationships.filter(relationship =>
+    layout !== 'vertical-family-tree' ||
+    (branchIds.has(relationship.sourcePersonId) && branchIds.has(relationship.targetPersonId))
+  )
   const connectedPeople = new Set(visibleRelationships.flatMap(relationship => [relationship.sourcePersonId, relationship.targetPersonId]))
-  const visiblePeople = showIsolatedPeople ? people : people.filter(person => connectedPeople.has(person.id))
+  const visiblePeople = layout === 'vertical-family-tree'
+    ? showIsolatedPeople ? verticalBranch.people : verticalBranch.people.filter(person => connectedPeople.has(person.id))
+    : showIsolatedPeople ? people : people.filter(person => connectedPeople.has(person.id))
   const visibleIds = new Set(visiblePeople.map(person => person.id))
   const positionsById = layout === 'family-tree'
     ? familyTreePositions(visiblePeople, visibleRelationships)
-    : layoutPositions(visiblePeople, visibleRelationships, positions, layoutSeed)
+    : layout === 'vertical-family-tree'
+      ? verticalFamilyTreePositions(visiblePeople, visibleRelationships)
+      : layoutPositions(visiblePeople, visibleRelationships, positions, layoutSeed)
   const edgeHandles = chooseEdgeHandles(visibleRelationships, positionsById)
   const familyTreeRoutes = layout === 'family-tree' ? familyTreeEdgeRoutes(visibleRelationships, positionsById) : new Map()
   const edgeColors = relationshipEdgeColors(relationships)
@@ -642,19 +670,26 @@ export function toFamilyGraph(
   const nodes: Node[] = visiblePeople.map((person, index) => ({
     id: person.id,
     type: 'default',
-    class: !connectedPeople.has(person.id) && peopleWithFilteredRelationships.has(person.id) ? 'filtered-out' : undefined,
+    class: [
+      layout === 'vertical-family-tree' && person.gender ? `person-gender-${person.gender}` : '',
+      !connectedPeople.has(person.id) && peopleWithFilteredRelationships.has(person.id) ? 'filtered-out' : ''
+    ].filter(Boolean).join(' ') || undefined,
     selected: person.id === selectedPersonId,
     position: positionsById.get(person.id) || { x: (index % 5) * 230, y: Math.floor(index / 5) * 150 },
     data: {
+      personId: person.id,
       label: personLabel(person),
       gender: person.gender,
-      livingStatus: person.livingStatus
+      livingStatus: person.livingStatus,
+      hiddenBranchCount: verticalBranch.hiddenBranchCounts.get(person.id) || 0
     }
   }))
   const edges: Edge[] = visibleRelationships
     .filter(relationship => visibleIds.has(relationship.sourcePersonId) && visibleIds.has(relationship.targetPersonId))
     .map(relationship => {
       const familyTreeRoute = familyTreeRoutes.get(relationship.id)
+      const verticalParentEdge = layout === 'vertical-family-tree' &&
+        parentRelationshipTypes.has(relationship.relationshipType)
       const edgeColor = edgeColors.get(relationship.id)!
       return {
         id: relationship.id,
@@ -672,11 +707,15 @@ export function toFamilyGraph(
             }
           })
         } : {}),
+        ...(verticalParentEdge ? { sourceHandle: 'bottom', targetHandle: 'top' } : {}),
         label: relationshipLabel(relationship.relationshipType),
         type: familyTreeRoute?.routeX === undefined && familyTreeRoute?.routeY === undefined ? 'smoothstep' : 'family-tree',
         animated: false,
-        style: { ...relationshipStyles[relationship.relationshipType]?.style, stroke: edgeColor },
-        ...(relationshipStyles[relationship.relationshipType]?.directed === false
+        style: {
+          ...relationshipStyles[relationship.relationshipType]?.style,
+          stroke: layout === 'vertical-family-tree' ? 'var(--color-border-strong)' : edgeColor
+        },
+        ...(layout === 'vertical-family-tree' || relationshipStyles[relationship.relationshipType]?.directed === false
           ? {}
           : { markerEnd: { type: MarkerType.ArrowClosed, color: edgeColor } })
       }

@@ -43,6 +43,8 @@ Use a force-directed layout by default.
 - Minimize node overlap and edge crossings.
 - Select edge connection points from the four sides of each node based on the current layout, preferring clear paths and fewer crossings.
 - In horizontal family-tree layouts, distribute cross-generation edges across available gap lanes; route edges that skip generations outside the node columns.
+- In vertical family-tree layouts, show the whole tree up to 50 people. For larger trees, show a focused branch with up to two ancestor and descendant generations, arrange partners beside each other, and reveal another person's branch from its branch control. Opening an ancestor branch follows that person's ancestors and leaves their partner's separate ancestry collapsed.
+- In vertical family-tree layouts, show partner links and one parent-child path per child; omit separate sibling and non-tree relationship lines.
 - Avoid continuously moving nodes after the layout settles.
 - Preserve manually adjusted node positions.
 - Place newly created nodes near their connected people.
