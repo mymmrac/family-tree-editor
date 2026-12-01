@@ -614,15 +614,18 @@ async function saveFieldDraft(): Promise<void> {
   await safely(async () => {
     const existing = customFields.value.find(field => field.id === fieldDraft.id)
     const now = new Date().toISOString()
-    await saveCustomField({
+    const savedField = await saveCustomField({
       id: fieldDraft.id || crypto.randomUUID(), treeId: activeTreeId.value, name: fieldDraft.name,
       key: fieldDraft.key, target: fieldDraft.target, type: fieldDraft.type,
       options: fieldDraft.options.split(',').map(value => value.trim()).filter(Boolean),
       required: fieldDraft.required, description: fieldDraft.description || undefined,
       createdAt: existing?.createdAt || now, updatedAt: now
     })
+    customFields.value = existing
+      ? customFields.value.map(field => field.id === savedField.id ? savedField : field)
+      : [...customFields.value, savedField]
     panel.value = null
-  })
+  }, false)
 }
 
 async function deleteSelectedPerson(): Promise<void> {
@@ -664,7 +667,7 @@ async function uploadMedia(event: Event, association: { eventId?: string; relati
     for (const file of files) {
       const now = new Date().toISOString()
       const id = crypto.randomUUID()
-      await saveMedia({
+      const savedMedia = await saveMedia({
         id, treeId: activeTreeId.value, personIds: [selectedPersonId.value],
         eventIds: association.eventId ? [association.eventId] : [],
         relationshipIds: association.relationshipId ? [association.relationshipId] : [],
@@ -672,9 +675,13 @@ async function uploadMedia(event: Event, association: { eventId?: string; relati
         filename: file.name, mimeType: file.type || 'application/octet-stream', size: file.size,
         isPrimary: false, createdAt: now
       }, file)
+      media.value = [...media.value, savedMedia]
+      mediaCustomValues[savedMedia.id] = { ...savedMedia.customFields }
     }
     input.value = ''
-  })
+  }, false)
+  await refreshMediaUrls()
+  await updateStorageEstimate()
 }
 
 async function setPrimaryPhoto(item: Media): Promise<void> {
