@@ -64,6 +64,8 @@ const errorMessage = ref('')
 const notice = ref('')
 const storageText = ref('')
 const mediaUrls = ref<Record<string, string>>({})
+const isFileDragActive = ref(false)
+let fileDragDepth = 0
 const restoreSummary = ref('')
 const pendingRestore = ref<Blob | null>(null)
 const treeDraft = reactive({ name: '', description: '' })
@@ -659,9 +661,44 @@ async function removeTree(): Promise<void> {
   })
 }
 
+function isFileDrag(event: DragEvent): boolean {
+  return Array.from(event.dataTransfer?.types || []).includes('Files')
+}
+
+function startSidebarFileDrag(event: DragEvent): void {
+  if (!isFileDrag(event)) return
+  fileDragDepth++
+  isFileDragActive.value = Boolean(selectedPerson.value)
+}
+
+function continueSidebarFileDrag(event: DragEvent): void {
+  const transfer = event.dataTransfer
+  if (!transfer || !isFileDrag(event)) return
+  transfer.dropEffect = selectedPerson.value ? 'copy' : 'none'
+}
+
+function leaveSidebarFileDrag(event: DragEvent): void {
+  if (!isFileDrag(event)) return
+  fileDragDepth = Math.max(0, fileDragDepth - 1)
+  if (fileDragDepth === 0) isFileDragActive.value = false
+}
+
+async function dropSidebarFiles(event: DragEvent): Promise<void> {
+  if (!isFileDrag(event)) return
+  fileDragDepth = 0
+  isFileDragActive.value = false
+  const files = Array.from(event.dataTransfer?.files || [])
+  if (selectedPerson.value) await uploadFiles(files)
+}
+
 async function uploadMedia(event: Event, association: { eventId?: string; relationshipId?: string } = {}): Promise<void> {
   const input = event.target as HTMLInputElement
   const files = Array.from(input.files || [])
+  await uploadFiles(files, association)
+  input.value = ''
+}
+
+async function uploadFiles(files: File[], association: { eventId?: string; relationshipId?: string } = {}): Promise<void> {
   if (!activeTreeId.value || !selectedPerson.value || !files.length) return
   await safely(async () => {
     for (const file of files) {
@@ -678,7 +715,6 @@ async function uploadMedia(event: Event, association: { eventId?: string; relati
       media.value = [...media.value, savedMedia]
       mediaCustomValues[savedMedia.id] = { ...savedMedia.customFields }
     }
-    input.value = ''
   }, false)
   await refreshMediaUrls()
   await updateStorageEstimate()
@@ -1007,7 +1043,15 @@ onBeforeUnmount(() => {
           </div>
         </section>
 
-        <aside class="details-panel" :aria-label="t('people.title')">
+        <aside
+          class="details-panel"
+          :aria-label="t('people.title')"
+          @dragenter.prevent="startSidebarFileDrag"
+          @dragover.prevent="continueSidebarFileDrag"
+          @dragleave="leaveSidebarFileDrag"
+          @drop.prevent="dropSidebarFiles"
+        >
+          <div v-if="isFileDragActive" class="file-drop-overlay" role="status">{{ t('media.dropToAdd') }}</div>
           <template v-if="selectedPerson">
             <div class="detail-heading"><div><p class="eyebrow">{{ t('people.title') }}</p><h1>{{ displayName(selectedPerson) }}</h1></div><div class="compact-actions"><button :aria-label="t('actions.edit')" @click="openPerson(selectedPerson)">✎</button><button :aria-label="t('actions.delete')" @click="deleteSelectedPerson">×</button></div></div>
             <p v-if="selectedPerson.deathPlace" class="detail-line"><strong>{{ t('people.deathPlace') }}:</strong> {{ selectedPerson.deathPlace }}</p>
@@ -1223,4 +1267,5 @@ onBeforeUnmount(() => {
 .required-marker { color: var(--color-accent); font-weight: var(--font-weight-semibold); }
 .swap-people { display: inline-flex; align-items: center; gap: .35rem; align-self: flex-start; margin-top: -.3rem; }
 .swap-people-icon { width: 1em; height: 1em; flex: none; }
+.file-drop-overlay { position: sticky; z-index: 1; top: 0; display: grid; width: 100%; height: 100%; min-height: 100%; place-items: center; padding: 1rem; border: 2px dashed var(--color-accent); border-radius: var(--radius-lg); background: oklab(0 0 0 / .82); color: var(--color-text-bright); font-size: var(--font-size-ui); text-align: center; pointer-events: none; }
 </style>

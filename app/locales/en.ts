@@ -191,6 +191,7 @@ export default {
     },
     media: {
         title: "Photos and attachments",
+        dropToAdd: "Drop files to add them to this person",
         caption: "Caption",
         download: "Download original",
         empty: "No attachments yet.",
