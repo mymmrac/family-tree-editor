@@ -453,8 +453,8 @@ function openPerson(person?: Person): void {
 function openRelationship(relationship?: Relationship, sourcePersonId?: string, targetPersonId?: string): void {
   const isPersonInTree = (personId: string): boolean => people.value.some(person => person.id === personId)
   const defaultSourcePersonId = (sourcePersonId && isPersonInTree(sourcePersonId) ? sourcePersonId : '') ||
-    (isPersonInTree(lastSelectValues.relationshipSource) ? lastSelectValues.relationshipSource : '') ||
-    (isPersonInTree(selectedPersonId.value) ? selectedPersonId.value : '') || people.value[0]?.id || ''
+    (isPersonInTree(selectedPersonId.value) ? selectedPersonId.value : '') ||
+    (isPersonInTree(lastSelectValues.relationshipSource) ? lastSelectValues.relationshipSource : '') || people.value[0]?.id || ''
   const defaultTargetPersonId = (targetPersonId && isPersonInTree(targetPersonId) && targetPersonId !== defaultSourcePersonId ? targetPersonId : '') ||
     (isPersonInTree(lastSelectValues.relationshipTarget) && lastSelectValues.relationshipTarget !== defaultSourcePersonId ? lastSelectValues.relationshipTarget : '') ||
     people.value.find(person => person.id !== defaultSourcePersonId)?.id || ''
