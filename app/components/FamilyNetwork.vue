@@ -48,6 +48,7 @@ const emit = defineEmits<{
 const graphFrame = ref<HTMLDivElement | null>(null)
 const contextMenuPosition = ref<[number, number] | null>(null)
 const contextMenuPersonId = ref<string>()
+const connectionStartPersonId = ref<string>()
 const layoutVersion = ref(0)
 let flowStore: VueFlowStore | undefined
 const contextMenuStyle = computed(() => {
@@ -167,13 +168,22 @@ function addRelationshipFromContextMenu(): void {
   emit('addRelationship', sourcePersonId)
 }
 
+function startRelationshipConnection(event: { nodeId?: string }): void {
+  connectionStartPersonId.value = event.nodeId
+}
+
+function endRelationshipConnection(): void {
+  connectionStartPersonId.value = undefined
+}
+
 function createRelationship(connection: Connection): void {
   closeContextMenu()
 
-  const { source, target } = connection
-  if (!source || !target || source === target) return
+  const startedFrom = connectionStartPersonId.value || connection.source
+  const connectedTo = connection.source === startedFrom ? connection.target : connection.source
+  if (!startedFrom || !connectedTo || startedFrom === connectedTo) return
 
-  emit('createRelationship', source, target)
+  emit('createRelationship', startedFrom, connectedTo)
 }
 
 function genderSymbol(gender?: string): string {
@@ -241,7 +251,9 @@ function familyTreePath(edge: {
       :nodes-draggable="layout === 'network'"
       :edges-focusable="true"
       @init="onFlowInit"
+      @connect-start="startRelationshipConnection"
       @connect="createRelationship"
+      @connect-end="endRelationshipConnection"
       @node-drag-stop="saveNodePosition"
       @node-click="selectNode"
       @node-context-menu="openNodeContextMenu"
