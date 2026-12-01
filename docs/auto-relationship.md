@@ -137,8 +137,11 @@ Parent relationships are directional:
 - `foster_parent`: parent → child
 - `step_parent`: step-parent → step-child
 - `guardian`: guardian → dependent
+- `godparent`: godparent → godchild
 
 Sibling, spouse, former spouse, and partner relationships are symmetric.
+Godparent relationships are directional and do not imply parenthood or
+guardianship.
 
 When automatically creating symmetric relationships, use the same canonical endpoint ordering as the rest of the application.
 

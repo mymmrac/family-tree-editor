@@ -95,7 +95,7 @@ relationship type requires them.
 
 The model should support, where applicable: - Biological parent and
 child. - Adoptive parent and child. - Foster parent and child. -
-Step-parent and step-child. - Guardian and ward. - Siblings,
+Step-parent and step-child. - Guardian and ward. - Godparent and godchild. - Siblings,
 half-siblings, and step-siblings. - Spouses, former spouses, and
 partners. - Other user-defined relationship types.
 
@@ -105,6 +105,9 @@ biological parenthood. When a spouse is already recorded as a biological
 parent, the application may infer the same biological-parent relationship
 for the other spouse; this inference is editable and must not apply to
 partners or former spouses.
+
+A `godparent` relationship is directional from godparent to godchild and
+does not imply legal guardianship or parenthood.
 
 Relationship types should be extensible. The UI should present
 understandable labels and descriptions, while the stored representation

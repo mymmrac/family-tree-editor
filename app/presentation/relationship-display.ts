@@ -39,5 +39,12 @@ export function relationshipDisplayKey(
     return relatedRole === 'spouse' ? undefined : `spouse_${relatedRole}`
   }
 
+  if (relationship.relationshipType === 'godparent') {
+    if (relationship.targetPersonId === selectedPersonId) {
+      return `godparent_${genderedRole(relatedPersonGender, 'godmother', 'godfather', 'godparent')}`
+    }
+    return 'godparent_godchild'
+  }
+
   return undefined
 }

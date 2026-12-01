@@ -9,6 +9,7 @@ export const relationshipTypes = [
   'foster_parent',
   'step_parent',
   'guardian',
+  'godparent',
   'sibling',
   'half_sibling',
   'step_sibling',
