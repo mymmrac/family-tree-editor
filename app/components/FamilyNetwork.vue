@@ -56,6 +56,7 @@ const contextMenuPosition = ref<[number, number] | null>(null)
 const contextMenuPersonId = ref<string>()
 const connectionStartPersonId = ref<string>()
 const layoutVersion = ref(0)
+const edgeRouteVersion = ref(0)
 let flowStore: VueFlowStore | undefined
 const contextMenuStyle = computed(() => {
   const position = contextMenuPosition.value
@@ -67,19 +68,23 @@ const contextMenuStyle = computed(() => {
   }
 })
 
-const graph = computed(() => toFamilyGraph(
-  props.people,
-  props.relationships,
-  props.hiddenRelationshipTypes,
-  type => props.relationshipLabels[type] || type.replaceAll('_', ' '),
-  person => props.personLabels[person.id] || '',
-  props.selectedPersonId,
-  props.nodePositions,
-  props.showIsolatedPeople,
-  props.layoutSeed,
-  props.layout,
-  props.branchRootId
-))
+const graph = computed(() => {
+  edgeRouteVersion.value
+
+  return toFamilyGraph(
+    props.people,
+    props.relationships,
+    props.hiddenRelationshipTypes,
+    type => props.relationshipLabels[type] || type.replaceAll('_', ' '),
+    person => props.personLabels[person.id] || '',
+    props.selectedPersonId,
+    props.nodePositions,
+    props.showIsolatedPeople,
+    props.layoutSeed,
+    props.layout,
+    props.branchRootId
+  )
+})
 
 function saveNodePosition(event: { node: Node }): void {
   const { node } = event
@@ -111,6 +116,10 @@ async function initializeViewport(): Promise<void> {
 function onFlowInit(store: VueFlowStore): void {
   flowStore = store
   void initializeViewport()
+
+  if (props.layout === 'vertical-family-tree') {
+    requestAnimationFrame(() => requestAnimationFrame(() => edgeRouteVersion.value++))
+  }
 }
 
 watch(() => props.selectedPersonId, () => {
@@ -261,11 +270,9 @@ function verticalFamilyTreePath(edge: {
     const midpoint = partnerPath.getPointAtLength(partnerPath.getTotalLength() / 2)
     centerX = midpoint.x
     startY = midpoint.y
-  }
-
-  if (parentNode && childNode) {
+  } else if (parentNode && childNode) {
     targetY = childNode.computedPosition.y
-    if (!partnerPath && partnerEdge) {
+    if (partnerEdge) {
       centerX = (partnerEdge.sourceX + partnerEdge.targetX) / 2
       startY = (partnerEdge.sourceY + partnerEdge.targetY) / 2
     } else if (partnerNode) {
