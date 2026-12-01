@@ -357,8 +357,8 @@ function familyTreePath(edge: {
 :deep(.vue-flow__node.selected) { border-color: var(--color-accent); background: var(--color-surface-elevated); }
 :deep(.vue-flow__node.person-gender-female:not(.selected)) { border-color: #8a536b; }
 :deep(.vue-flow__node.person-gender-male:not(.selected)) { border-color: #426b8a; }
-:deep(.node-branch) { position: absolute; top: -15px; left: 50%; z-index: 5; display: flex; height: 12px; min-height: 12px; align-items: center; gap: 2px; padding: 1px 3px; transform: translateX(-50%); border: 0; border-radius: 3px; background: var(--color-surface-elevated); }
-:deep(.node-branch span) { width: 10px; height: 7px; border: 1px solid var(--color-text-dim); border-radius: 2px; background: var(--color-border-strong); }
+:deep(.node-branch) { position: absolute; top: -19px; left: 50%; z-index: 5; display: flex; height: 15px; min-height: 15px; align-items: center; gap: 3px; padding: 2px 4px; transform: translateX(-50%); border: 0; border-radius: 3px; background: var(--color-surface-elevated); }
+:deep(.node-branch span) { width: 12px; height: 8px; border: 1px solid var(--color-text-dim); border-radius: 2px; background: var(--color-border-strong); }
 :deep(.node-branch:hover span) { border-color: var(--color-accent); background: var(--color-accent-surface); }
 :deep(.vue-flow__node.filtered-out) { opacity: .5; }
 :deep(.vue-flow__node.selectable:hover) { box-shadow: var(--color-inset-highlight) 1px 1px 0 0 inset; }
