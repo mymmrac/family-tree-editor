@@ -301,7 +301,7 @@ function familyTreePath(edge: {
 </template>
 
 <style scoped>
-.graph-frame { position: relative; min-height: 480px; flex: 1; background: var(--color-bg); --vf-node-bg: var(--color-surface); --vf-node-text: var(--color-text); --vf-node-color: var(--color-border-strong); --vf-connection-path: var(--color-border-strong); --vf-handle: var(--color-accent); --vf-box-shadow: var(--color-accent-glow-12); }
+.graph-frame { position: relative; min-height: 480px; flex: 1; background: var(--color-bg); --vf-node-bg: var(--color-surface); --vf-node-text: var(--color-text); --vf-node-color: var(--color-border-strong); --vf-connection-path: var(--color-accent); --vf-handle: var(--color-accent); --vf-box-shadow: var(--color-accent-glow-12); }
 :deep(.vue-flow) { background: var(--color-bg); }
 :deep(.vue-flow__node) { display: flex; min-width: 140px; max-width: 220px; align-items: center; gap: .55rem; padding: .65rem .75rem; border: 1px solid var(--color-border-strong); border-radius: var(--radius-lg); background: var(--color-surface); color: var(--color-text); text-align: left; white-space: pre-line; box-shadow: var(--color-inset-highlight) 1px 1px 0 0 inset; transition: border-color var(--transition-fast), background var(--transition-fast); }
 :deep(.node-symbols) { display: flex; flex: 0 0 1.1rem; flex-direction: column; align-items: center; gap: .2rem; }
@@ -318,10 +318,11 @@ function familyTreePath(edge: {
 :deep(.vue-flow__node.selected) { border-color: var(--color-accent); background: var(--color-surface-elevated); }
 :deep(.vue-flow__node.filtered-out) { opacity: .5; }
 :deep(.vue-flow__node.selectable:hover) { box-shadow: var(--color-inset-highlight) 1px 1px 0 0 inset; }
-:deep(.vue-flow__handle) { border-color: var(--color-surface); }
+:deep(.vue-flow__handle) { width: 16px; height: 16px; border: 2px solid var(--color-surface); }
 :deep(.vue-flow__node:not(.selected) .vue-flow__handle) { opacity: 0; pointer-events: none; }
 :deep(.vue-flow__node:not(.selected):hover .vue-flow__handle), :deep(.vue-flow__node.selected .vue-flow__handle) { opacity: 1; pointer-events: auto; }
 :deep(.vue-flow__edge-path) { transition: stroke-width var(--transition-fast); }
+:deep(.vue-flow__connection-path) { stroke-width: 2; }
 :deep(.vue-flow__edge:hover .vue-flow__edge-path), :deep(.vue-flow__edge.selected .vue-flow__edge-path), :deep(.vue-flow__edge:focus-visible .vue-flow__edge-path) { stroke-width: 3; }
 :deep(.vue-flow__edge-text), :deep(.vue-flow__edge-textbg) { opacity: 0; transition: opacity var(--transition-fast); }
 :deep(.vue-flow__edge:hover .vue-flow__edge-text), :deep(.vue-flow__edge.selected .vue-flow__edge-text), :deep(.vue-flow__edge:focus-visible .vue-flow__edge-text), :deep(.vue-flow__edge:hover .vue-flow__edge-textbg), :deep(.vue-flow__edge.selected .vue-flow__edge-textbg), :deep(.vue-flow__edge:focus-visible .vue-flow__edge-textbg) { opacity: 1; }
