@@ -228,6 +228,68 @@ function familyTreePath(edge: {
     edge.data.routeX
   )
 }
+
+function verticalFamilyTreePath(edge: {
+  sourceX: number
+  sourceY: number
+  targetX: number
+  targetY: number
+  data?: {
+    familyCenterX?: number
+    familyStartY?: number
+    routeY?: number
+    familyParentId?: string
+    familyPartnerId?: string
+    familyPartnerEdgeId?: string
+    familyChildId?: string
+  }
+}): string {
+  let centerX = edge.data?.familyCenterX
+  let startY = edge.data?.familyStartY
+  let targetY = edge.targetY
+  const partnerEdge = edge.data?.familyPartnerEdgeId ? flowStore?.findEdge(edge.data.familyPartnerEdgeId) : undefined
+  const parentNode = edge.data?.familyParentId ? flowStore?.findNode(edge.data.familyParentId) : undefined
+  const partnerNode = edge.data?.familyPartnerId ? flowStore?.findNode(edge.data.familyPartnerId) : undefined
+  const childNode = edge.data?.familyChildId ? flowStore?.findNode(edge.data.familyChildId) : undefined
+  const partnerPath = typeof document !== 'undefined' && edge.data?.familyPartnerEdgeId
+    ? document.querySelector<SVGGeometryElement>(
+      `.vue-flow__edge[data-id="${CSS.escape(edge.data.familyPartnerEdgeId)}"] .vue-flow__edge-path`
+    )
+    : undefined
+
+  if (partnerPath && partnerPath.getTotalLength() > 0) {
+    const midpoint = partnerPath.getPointAtLength(partnerPath.getTotalLength() / 2)
+    centerX = midpoint.x
+    startY = midpoint.y
+  }
+
+  if (parentNode && childNode) {
+    targetY = childNode.computedPosition.y
+    if (!partnerPath && partnerEdge) {
+      centerX = (partnerEdge.sourceX + partnerEdge.targetX) / 2
+      startY = (partnerEdge.sourceY + partnerEdge.targetY) / 2
+    } else if (partnerNode) {
+      const [leftNode, rightNode] = parentNode.computedPosition.x < partnerNode.computedPosition.x
+        ? [parentNode, partnerNode]
+        : [partnerNode, parentNode]
+      centerX = (leftNode.computedPosition.x + leftNode.dimensions.width + rightNode.computedPosition.x) / 2
+      startY = (leftNode.computedPosition.y + leftNode.dimensions.height / 2 +
+        rightNode.computedPosition.y + rightNode.dimensions.height / 2) / 2
+    } else {
+      centerX = parentNode.computedPosition.x + parentNode.dimensions.width / 2
+      startY = parentNode.computedPosition.y + parentNode.dimensions.height
+    }
+  }
+
+  const routeY = startY === undefined ? edge.data?.routeY : startY + (targetY - startY) / 2
+  if (centerX === undefined || startY === undefined || routeY === undefined) return ''
+
+  const horizontalDirection = Math.sign(edge.targetX - centerX)
+  if (!horizontalDirection) return `M ${centerX} ${startY} V ${targetY}`
+
+  const cornerRadius = Math.min(10, Math.abs(edge.targetX - centerX) / 2, (targetY - routeY) / 2)
+  return `M ${centerX} ${startY} V ${routeY - cornerRadius} Q ${centerX} ${routeY} ${centerX + horizontalDirection * cornerRadius} ${routeY} H ${edge.targetX - horizontalDirection * cornerRadius} Q ${edge.targetX} ${routeY} ${edge.targetX} ${routeY + cornerRadius} V ${targetY}`
+}
 </script>
 
 <template>
@@ -281,6 +343,19 @@ function familyTreePath(edge: {
           :label="edge.label"
           :label-x="edge.data.routeX ?? (edge.sourceX + edge.targetX) / 2"
           :label-y="edge.data.routeY !== undefined ? edge.data.routeY - 12 : (edge.sourceY + edge.targetY) / 2 - 12"
+          :marker-start="edge.markerStart"
+          :marker-end="edge.markerEnd"
+          :interaction-width="edge.interactionWidth"
+          :style="edge.style"
+        />
+      </template>
+      <template #edge-vertical-family-tree="edge">
+        <BaseEdge
+          :id="edge.id"
+          :path="verticalFamilyTreePath(edge)"
+          :label="edge.label"
+          :label-x="edge.targetX"
+          :label-y="edge.data.routeY"
           :marker-start="edge.markerStart"
           :marker-end="edge.markerEnd"
           :interaction-width="edge.interactionWidth"

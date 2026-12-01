@@ -455,6 +455,83 @@ function verticalFamilyTreePositions(people: Person[], relationships: Relationsh
   return positions
 }
 
+function verticalFamilyTreeEdgeRoutes(
+  relationships: Relationship[], allRelationships: Relationship[], positions: Map<string, XYPosition>
+): Map<string, {
+  familyCenterX: number
+  familyStartY: number
+  routeY: number
+  familyParentId: string
+  familyPartnerId?: string
+  familyPartnerEdgeId?: string
+  familyChildId: string
+}> {
+  const parentIdsByChild = new Map<string, string[]>()
+  const partnerIdsByPerson = new Map<string, Set<string>>()
+
+  for (const relationship of allRelationships) {
+    if (parentRelationshipTypes.has(relationship.relationshipType)) {
+      const parentIds = parentIdsByChild.get(relationship.targetPersonId) || []
+      parentIds.push(relationship.sourcePersonId)
+      parentIdsByChild.set(relationship.targetPersonId, parentIds)
+    }
+    if (['spouse', 'former_spouse', 'partner'].includes(relationship.relationshipType)) {
+      const sourcePartners = partnerIdsByPerson.get(relationship.sourcePersonId) || new Set<string>()
+      const targetPartners = partnerIdsByPerson.get(relationship.targetPersonId) || new Set<string>()
+      sourcePartners.add(relationship.targetPersonId)
+      targetPartners.add(relationship.sourcePersonId)
+      partnerIdsByPerson.set(relationship.sourcePersonId, sourcePartners)
+      partnerIdsByPerson.set(relationship.targetPersonId, targetPartners)
+    }
+  }
+
+  const routes = new Map<string, {
+    familyCenterX: number
+    familyStartY: number
+    routeY: number
+    familyParentId: string
+    familyPartnerId?: string
+    familyPartnerEdgeId?: string
+    familyChildId: string
+  }>()
+  for (const relationship of relationships) {
+    if (!parentRelationshipTypes.has(relationship.relationshipType)) continue
+    const parentPosition = positions.get(relationship.sourcePersonId)
+    const childPosition = positions.get(relationship.targetPersonId)
+    if (!parentPosition || !childPosition) continue
+
+    const coParentId = (parentIdsByChild.get(relationship.targetPersonId) || []).find(parentId =>
+      parentId !== relationship.sourcePersonId && partnerIdsByPerson.get(relationship.sourcePersonId)?.has(parentId) && positions.has(parentId)
+    )
+    const coParentPosition = coParentId ? positions.get(coParentId) : undefined
+    const partnerRelationship = coParentId
+      ? allRelationships.find(candidate =>
+        ['spouse', 'former_spouse', 'partner'].includes(candidate.relationshipType) &&
+        ((candidate.sourcePersonId === relationship.sourcePersonId && candidate.targetPersonId === coParentId) ||
+          (candidate.targetPersonId === relationship.sourcePersonId && candidate.sourcePersonId === coParentId)))
+      : undefined
+    const familyCenterX = coParentPosition
+      ? (parentPosition.x + coParentPosition.x + nodeWidth) / 2
+      : parentPosition.x + nodeWidth / 2
+    const familyStartY = coParentPosition
+      ? parentPosition.y + nodeHeight / 2
+      : parentPosition.y + nodeHeight
+    if (childPosition.y <= familyStartY) continue
+
+    routes.set(relationship.id, {
+      familyCenterX,
+      familyStartY,
+      routeY: familyStartY + (childPosition.y - familyStartY) / 2,
+      familyParentId: relationship.sourcePersonId,
+      ...(coParentId ? { familyPartnerId: coParentId } : {}),
+      ...(partnerRelationship ? { familyPartnerEdgeId: partnerRelationship.id } : {}),
+      familyChildId: relationship.targetPersonId
+    })
+  }
+
+  return routes
+}
+
 function handlePosition(position: XYPosition, side: HandleSide): XYPosition {
   switch (side) {
     case 'top': return { x: position.x + nodeWidth / 2, y: position.y }
@@ -663,6 +740,9 @@ export function toFamilyGraph(
       : layoutPositions(visiblePeople, visibleRelationships, positions, layoutSeed)
   const edgeHandles = chooseEdgeHandles(visibleRelationships, positionsById)
   const familyTreeRoutes = layout === 'family-tree' ? familyTreeEdgeRoutes(visibleRelationships, positionsById) : new Map()
+  const verticalTreeRoutes = layout === 'vertical-family-tree'
+    ? verticalFamilyTreeEdgeRoutes(visibleRelationships, relationships, positionsById)
+    : new Map()
   const edgeColors = relationshipEdgeColors(relationships)
   const peopleWithFilteredRelationships = new Set(relationships
     .filter(relationship => hiddenTypes.includes(relationship.relationshipType))
@@ -688,6 +768,7 @@ export function toFamilyGraph(
     .filter(relationship => visibleIds.has(relationship.sourcePersonId) && visibleIds.has(relationship.targetPersonId))
     .map(relationship => {
       const familyTreeRoute = familyTreeRoutes.get(relationship.id)
+      const verticalTreeRoute = verticalTreeRoutes.get(relationship.id)
       const verticalParentEdge = layout === 'vertical-family-tree' &&
         parentRelationshipTypes.has(relationship.relationshipType)
       const edgeColor = edgeColors.get(relationship.id)!
@@ -708,8 +789,10 @@ export function toFamilyGraph(
           })
         } : {}),
         ...(verticalParentEdge ? { sourceHandle: 'bottom', targetHandle: 'top' } : {}),
+        ...(verticalTreeRoute ? { data: verticalTreeRoute } : {}),
         label: relationshipLabel(relationship.relationshipType),
-        type: familyTreeRoute?.routeX === undefined && familyTreeRoute?.routeY === undefined ? 'smoothstep' : 'family-tree',
+        type: verticalTreeRoute ? 'vertical-family-tree' :
+          familyTreeRoute?.routeX === undefined && familyTreeRoute?.routeY === undefined ? 'smoothstep' : 'family-tree',
         animated: false,
         style: {
           ...relationshipStyles[relationship.relationshipType]?.style,
