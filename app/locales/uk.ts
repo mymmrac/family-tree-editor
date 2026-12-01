@@ -192,6 +192,11 @@ export default {
     media: {
         title: "Фото та вкладення",
         dropToAdd: "Перетягніть файли, щоб додати їх до цієї особи",
+        viewerTitle: "Перегляд фото",
+        viewFullScreen: "Переглянути фото на весь екран",
+        closeViewer: "Закрити перегляд фото",
+        previousPhoto: "Попереднє фото",
+        nextPhoto: "Наступне фото",
         caption: "Підпис",
         download: "Завантажити оригінал",
         empty: "Вкладень ще немає.",

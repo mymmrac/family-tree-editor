@@ -192,6 +192,11 @@ export default {
     media: {
         title: "Photos and attachments",
         dropToAdd: "Drop files to add them to this person",
+        viewerTitle: "Photo viewer",
+        viewFullScreen: "View photo full screen",
+        closeViewer: "Close photo viewer",
+        previousPhoto: "Previous photo",
+        nextPhoto: "Next photo",
         caption: "Caption",
         download: "Download original",
         empty: "No attachments yet.",

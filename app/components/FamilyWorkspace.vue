@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import type { XYPosition } from '@vue-flow/core'
 import type { CustomFieldDefinition, FamilyEvent, FamilyTree, GenealogicalDate, Media, Person, Relationship, Source } from '../domain/family'
 import { genderValues, relationshipTypes } from '../domain/family'
@@ -64,6 +64,9 @@ const errorMessage = ref('')
 const notice = ref('')
 const storageText = ref('')
 const mediaUrls = ref<Record<string, string>>({})
+const lightboxPhotoId = ref('')
+const photoViewerCloseButton = ref<HTMLButtonElement | null>(null)
+const photoTrigger = ref<HTMLButtonElement | null>(null)
 const isFileDragActive = ref(false)
 let fileDragDepth = 0
 const restoreSummary = ref('')
@@ -120,6 +123,9 @@ const selectedMedia = computed(() => {
   return media.value.filter(item => item.personIds.includes(selectedPersonId.value) ||
     item.eventIds.some(id => eventIds.has(id)) || item.relationshipIds.some(id => relationshipIds.has(id)))
 })
+const selectedPhotos = computed(() => selectedMedia.value.filter(item => item.mimeType.startsWith('image/')))
+const lightboxPhotoIndex = computed(() => selectedPhotos.value.findIndex(item => item.id === lightboxPhotoId.value))
+const lightboxPhoto = computed(() => selectedPhotos.value[lightboxPhotoIndex.value])
 const visiblePeople = computed(() => {
   const query = searchQuery.value.trim().toLocaleLowerCase(locale.value)
   if (!query) return people.value
@@ -879,6 +885,25 @@ async function downloadMedia(item: Media): Promise<void> {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
+async function openPhoto(item: Media, event: MouseEvent): Promise<void> {
+  photoTrigger.value = event.currentTarget as HTMLButtonElement
+  lightboxPhotoId.value = item.id
+  await nextTick()
+  photoViewerCloseButton.value?.focus()
+}
+
+function closePhotoViewer(): void {
+  lightboxPhotoId.value = ''
+  void nextTick(() => {
+    if (photoTrigger.value?.isConnected) photoTrigger.value.focus()
+  })
+}
+
+function movePhotoViewer(direction: -1 | 1): void {
+  const nextPhoto = selectedPhotos.value[lightboxPhotoIndex.value + direction]
+  if (nextPhoto) lightboxPhotoId.value = nextPhoto.id
+}
+
 
 async function removeMediaItem(item: Media): Promise<void> {
   if (!window.confirm(`${t('actions.delete')}: ${item.filename}?`)) return
@@ -896,6 +921,14 @@ watch(locale, value => {
 watch(searchQuery, () => { peopleDisplayLimit.value = 200 })
 
 function handleKeydown(event: KeyboardEvent): void {
+  if (lightboxPhoto.value) {
+    if (event.key === 'Escape') closePhotoViewer()
+    if (event.key === 'ArrowLeft') movePhotoViewer(-1)
+    if (event.key === 'ArrowRight') movePhotoViewer(1)
+    if (['Escape', 'ArrowLeft', 'ArrowRight'].includes(event.key)) event.preventDefault()
+    return
+  }
+
   if (event.key === 'Escape' && panel.value) panel.value = null
 
   const target = event.target
@@ -908,6 +941,10 @@ function handleKeydown(event: KeyboardEvent): void {
 
   if (selectedPerson.value) openPerson(selectedPerson.value)
 }
+
+watch(selectedPersonId, () => {
+  if (lightboxPhotoId.value) lightboxPhotoId.value = ''
+})
 
 onMounted(async () => {
   window.addEventListener('keydown', handleKeydown)
@@ -1113,7 +1150,13 @@ onBeforeUnmount(() => {
               <p v-if="!selectedMedia.length" class="muted">{{ t('media.empty') }}</p>
               <div v-for="item in selectedMedia" :key="item.id" class="media-item">
                 <div class="media-row">
-                  <img v-if="mediaUrls[item.id]" :src="mediaUrls[item.id]" :alt="item.caption || item.filename">
+                  <button
+                    v-if="mediaUrls[item.id]"
+                    class="media-photo-button"
+                    type="button"
+                    :aria-label="t('media.viewFullScreen')"
+                    @click="openPhoto(item, $event)"
+                  ><img :src="mediaUrls[item.id]" :alt="item.caption || item.filename"></button>
                   <span v-else class="media-placeholder" aria-hidden="true">▧</span>
                   <div class="media-copy"><strong>{{ item.caption || item.filename }}</strong><small>{{ humanSize(item.size) }} · {{ item.kind }}</small><span v-if="item.isPrimary" class="primary-label">{{ t('actions.primary') }}</span></div>
                   <input class="media-caption" :aria-label="t('media.caption')" :value="item.caption" data-bwignore="true" data-lpignore="true" :list="autocompleteListId('media', 'caption')" :placeholder="t('media.caption')" @change="updateMediaCaption(item, $event)">
@@ -1237,6 +1280,17 @@ onBeforeUnmount(() => {
     <div v-if="pendingRestore" class="modal-backdrop" @click.self="pendingRestore = null">
       <section class="confirm-modal" role="alertdialog" aria-modal="true"><h2>{{ t('actions.import') }}</h2><p>{{ restoreSummary }}</p><div class="modal-actions"><button @click="pendingRestore = null">{{ t('actions.cancel') }}</button><button class="primary" @click="confirmRestore">{{ t('actions.import') }}</button></div></section>
     </div>
+
+    <div v-if="lightboxPhoto && mediaUrls[lightboxPhoto.id]" class="photo-viewer" role="dialog" aria-modal="true" :aria-label="t('media.viewerTitle')" @click.self="closePhotoViewer">
+      <button ref="photoViewerCloseButton" class="photo-viewer-close" type="button" :aria-label="t('media.closeViewer')" @click="closePhotoViewer">×</button>
+      <button class="photo-viewer-nav photo-viewer-previous" type="button" :aria-label="t('media.previousPhoto')" :disabled="lightboxPhotoIndex <= 0" @click="movePhotoViewer(-1)">‹</button>
+      <img class="photo-viewer-image" :src="mediaUrls[lightboxPhoto.id]" :alt="lightboxPhoto.caption || lightboxPhoto.filename">
+      <button class="photo-viewer-nav photo-viewer-next" type="button" :aria-label="t('media.nextPhoto')" :disabled="lightboxPhotoIndex >= selectedPhotos.length - 1" @click="movePhotoViewer(1)">›</button>
+      <div class="photo-viewer-caption">
+        <div><strong>{{ lightboxPhoto.caption || lightboxPhoto.filename }}</strong><small>{{ lightboxPhotoIndex + 1 }} / {{ selectedPhotos.length }}</small></div>
+        <button type="button" @click="downloadMedia(lightboxPhoto)">{{ t('media.download') }}</button>
+      </div>
+    </div>
   </main>
 </template>
 
@@ -1268,4 +1322,20 @@ onBeforeUnmount(() => {
 .swap-people { display: inline-flex; align-items: center; gap: .35rem; align-self: flex-start; margin-top: -.3rem; }
 .swap-people-icon { width: 1em; height: 1em; flex: none; }
 .file-drop-overlay { position: sticky; z-index: 1; top: 0; display: grid; width: 100%; height: 100%; min-height: 100%; place-items: center; padding: 1rem; border: 2px dashed var(--color-accent); border-radius: var(--radius-lg); background: oklab(0 0 0 / .82); color: var(--color-text-bright); font-size: var(--font-size-ui); text-align: center; pointer-events: none; }
+.media-photo-button { width: 48px; min-width: 48px; min-height: 0; height: 48px; flex: none; padding: 0; overflow: hidden; border: 0; border-radius: var(--radius-md); background: transparent; line-height: 0; }
+.media-photo-button:hover { border-color: var(--color-accent); background: transparent; }
+.media-photo-button img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.photo-viewer { position: fixed; z-index: calc(var(--z-header) + 2); inset: 0; display: grid; place-items: center; padding: 5rem 4.5rem; background: var(--color-bg); }
+.photo-viewer-image { position: absolute; top: 50%; left: 50%; display: block; max-width: calc(100vw - 9rem); max-height: calc(100dvh - 10rem); transform: translate(-50%, -50%); object-fit: contain; }
+.photo-viewer-close, .photo-viewer-nav { position: absolute; display: grid; width: 44px; min-width: 44px; height: 44px; min-height: 44px; place-items: center; padding: 0; border-radius: var(--radius-pill); background: var(--color-surface); color: var(--color-text-bright); font-size: 24px; line-height: 1; }
+.photo-viewer-close { top: 1.25rem; right: 1.25rem; }
+.photo-viewer-nav { top: 50%; transform: translateY(-50%); }
+.photo-viewer-nav:active { transform: translateY(-50%) scale(var(--scale-active)); }
+.photo-viewer-previous { left: 1.25rem; }
+.photo-viewer-next { right: 1.25rem; }
+.photo-viewer-caption { position: absolute; right: 50%; bottom: 1.25rem; display: flex; width: min(640px, calc(100% - 2rem)); align-items: center; justify-content: space-between; gap: 1rem; padding: .65rem .8rem .65rem 1rem; transform: translateX(50%); border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface); }
+.photo-viewer-caption > div { display: flex; min-width: 0; flex-direction: column; gap: .15rem; }
+.photo-viewer-caption strong { overflow: hidden; color: var(--color-text-bright); font-size: var(--font-size-ui); font-weight: var(--font-weight-medium); text-overflow: ellipsis; white-space: nowrap; }
+.photo-viewer-caption small { color: var(--color-text-muted); font-size: var(--font-size-caption); }
+@media (max-width: 700px) { .photo-viewer { padding: 4.5rem 3.5rem; }.photo-viewer-image { max-width: calc(100vw - 7rem); max-height: calc(100dvh - 9rem); }.photo-viewer-close { top: .75rem; right: .75rem; }.photo-viewer-previous { left: .5rem; }.photo-viewer-next { right: .5rem; }.photo-viewer-caption { bottom: .75rem; } }
 </style>
