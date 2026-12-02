@@ -505,8 +505,8 @@ function verticalFamilyTreePath(edge: {
 .relationship-filters select { min-height: 30px; padding: .2rem .4rem; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-bg); color: var(--color-text); }
 .graph-actions { position: absolute; z-index: 4; top: 12px; right: 12px; }
 .graph-actions button { min-height: 32px; padding: .3rem .6rem; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-text); font-size: var(--font-size-caption); }
-.graph-context-menu { --context-menu-x: 0px; --context-menu-y: 0px; position: absolute; z-index: 6; top: var(--context-menu-y); left: var(--context-menu-x); min-width: 220px; padding: .3rem; border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); background: var(--color-surface-elevated); }
-.graph-context-menu button { width: 100%; min-height: 36px; border: 0; border-radius: var(--radius-sm); background: transparent; text-align: left; }
+.graph-context-menu { --context-menu-x: 0px; --context-menu-y: 0px; position: absolute; z-index: 6; top: var(--context-menu-y); left: var(--context-menu-x); display: grid; grid-template-columns: max-content; width: fit-content; max-width: calc(100vw - 16px); padding: .3rem; border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); background: var(--color-surface-elevated); }
+.graph-context-menu button { width: 100%; min-height: 36px; border: 0; border-radius: var(--radius-sm); background: transparent; text-align: left; white-space: nowrap; }
 .graph-context-menu button:hover { background: var(--color-hover-surface); }
 .graph-context-menu button:disabled { color: var(--color-text-dim); cursor: not-allowed; }
 .graph-context-menu button:disabled:hover { background: transparent; }
