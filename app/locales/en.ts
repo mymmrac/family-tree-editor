@@ -204,6 +204,10 @@ export default {
     },
     graph: {
         canvasMenu: "Canvas actions",
+        addParent: "Add parent",
+        addChild: "Add child",
+        addSpouse: "Add spouse",
+        relationshipLimitReached: "Relationship limit reached",
         focusHops: "Focus connections",
         showIsolated: "Show isolated people",
         rearrange: "Rearrange graph",

@@ -204,6 +204,10 @@ export default {
     },
     graph: {
         canvasMenu: "Дії на полотні",
+        addParent: "Додати одного з батьків",
+        addChild: "Додати дитину",
+        addSpouse: "Додати чоловіка або дружину",
+        relationshipLimitReached: "Досягнуто обмеження зв’язків",
         focusHops: "Кількість кроків фокуса",
         showIsolated: "Показувати ізольованих осіб",
         rearrange: "Перекомпонувати граф",

@@ -63,6 +63,7 @@ const showIsolatedPeople = ref(true)
 const focusedView = ref(false)
 const visualizer = ref<'network' | 'family-tree' | 'vertical-family-tree' | 'timeline'>('network')
 const panel = ref<'person' | 'relationship' | 'event' | 'source' | 'field' | null>(null)
+const pendingRelatedPerson = ref<{ relationshipType: 'parent' | 'child' | 'spouse'; personId: string } | null>(null)
 const errorMessage = ref('')
 const notice = ref('')
 const storageText = ref('')
@@ -456,10 +457,30 @@ async function savePersonDraft(): Promise<void> {
     people.value = existing
       ? people.value.map(person => person.id === savedPerson.id ? savedPerson : person)
       : [...people.value, savedPerson]
+    const pendingRelationship = pendingRelatedPerson.value
+    if (pendingRelationship) {
+      const relationshipEndpoints = pendingRelationship.relationshipType === 'parent'
+        ? { sourcePersonId: personId, targetPersonId: pendingRelationship.personId, relationshipType: 'biological_parent' }
+        : pendingRelationship.relationshipType === 'child'
+          ? { sourcePersonId: pendingRelationship.personId, targetPersonId: personId, relationshipType: 'biological_parent' }
+          : { sourcePersonId: pendingRelationship.personId, targetPersonId: personId, relationshipType: 'spouse' }
+      await saveRelationship({
+        id: crypto.randomUUID(), treeId: activeTreeId.value, ...relationshipEndpoints,
+        createdAt: now, updatedAt: now
+      })
+      pendingRelatedPerson.value = null
+    }
     selectedPersonId.value = personId
     panel.value = null
     await updateStorageEstimate()
-  }, false)
+  })
+}
+
+function openRelatedPerson(
+  relationshipType: 'parent' | 'child' | 'spouse', personId: string
+): void {
+  pendingRelatedPerson.value = { relationshipType, personId }
+  openPerson()
 }
 
 function openPerson(person?: Person): void {
@@ -620,6 +641,7 @@ function openField(field?: CustomFieldDefinition): void {
 
 watch(panel, (_, previous) => {
   if (previous === 'person') {
+    pendingRelatedPerson.value = null
     lastSelectValues.personGender = personDraft.gender
     lastSelectValues.personStatus = personDraft.livingStatus
     rememberCustomSelectValues(personFields.value, customValues)
@@ -1112,6 +1134,10 @@ onBeforeUnmount(() => {
             :canvas-menu-label="t('graph.canvasMenu')"
             :add-person-label="t('actions.addPerson')"
             :add-relationship-label="t('actions.addRelationship')"
+            :add-parent-label="t('graph.addParent')"
+            :add-child-label="t('graph.addChild')"
+            :add-spouse-label="t('graph.addSpouse')"
+            :relationship-limit-reached-label="t('graph.relationshipLimitReached')"
             :large-graph-hint="t('visualizer.largeGraph')"
             :show-large-graph-hint="visualizer !== 'vertical-family-tree' && graphIsLimited"
             @select-person="selectVisualizerPerson"
@@ -1123,6 +1149,7 @@ onBeforeUnmount(() => {
             @update-show-isolated-people="updateShowIsolatedPeople"
             @rearrange="rearrangeGraph"
             @add-person="openPerson()"
+            @add-related-person="openRelatedPerson"
             @add-relationship="openRelationship(undefined, $event)"
             @create-relationship="openRelationshipFromConnection"
           />
