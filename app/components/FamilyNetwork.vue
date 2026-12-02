@@ -106,26 +106,29 @@ function saveNodePosition(event: { node: Node }): void {
   emit('updateNodePositions', { ...props.nodePositions, [node.id]: { ...node.position } })
 }
 
-function centerSelectedPerson(): void {
+async function centerSelectedPerson(): Promise<void> {
+  await nextTick()
+  await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+
   if (!props.selectedPersonId) return
 
   const store = flowStore
   const node = store?.findNode(props.selectedPersonId)
-  if (!store || !node) return
+  if (!store || !node || !node.dimensions.width || !node.dimensions.height) return
 
   const zoom = store.getViewport().zoom
 
   void store.setCenter(
     node.computedPosition.x + node.dimensions.width / 2,
     node.computedPosition.y + node.dimensions.height / 2,
-    { duration: 300, zoom }
+    { duration: 500, zoom }
   )
 }
 
 async function initializeViewport(): Promise<void> {
   await nextTick()
   await flowStore?.fitView({ minZoom: 0.5, maxZoom: 0.5 })
-  centerSelectedPerson()
+  await centerSelectedPerson()
 }
 
 function onFlowInit(store: VueFlowStore): void {
@@ -138,7 +141,7 @@ function onFlowInit(store: VueFlowStore): void {
 }
 
 watch(() => props.selectedPersonId, () => {
-  void nextTick(centerSelectedPerson)
+  void centerSelectedPerson()
 })
 
 function rearrange(): void {
@@ -357,7 +360,7 @@ function verticalFamilyTreePath(edge: {
     </div>
     <p v-if="showLargeGraphHint" class="graph-hint">{{ largeGraphHint }}</p>
     <VueFlow
-      :key="`${layout}:${layout === 'vertical-family-tree' ? branchRootId : focused ? selectedPersonId : 'all'}:${layoutVersion}`"
+      :key="`${layout}:${layout === 'vertical-family-tree' ? branchRootId : focused ? 'focused' : 'all'}:${layoutVersion}`"
       :nodes="graph.nodes"
       :edges="graph.edges"
       connection-mode="loose"
@@ -460,7 +463,8 @@ function verticalFamilyTreePath(edge: {
 .branch-navigation button:hover { text-decoration: underline; }
 .branch-separator { color: var(--color-text-dim); }
 :deep(.vue-flow) { background: var(--color-bg); }
-:deep(.vue-flow__node) { display: flex; min-width: 140px; max-width: 220px; align-items: center; gap: .55rem; padding: .65rem .75rem; border: 1px solid var(--color-border-strong); border-radius: var(--radius-lg); background: var(--color-surface); color: var(--color-text); text-align: left; white-space: pre-line; box-shadow: var(--color-inset-highlight) 1px 1px 0 0 inset; transition: border-color var(--transition-fast), background var(--transition-fast); }
+:deep(.vue-flow__node) { display: flex; min-width: 140px; max-width: 220px; align-items: center; gap: .55rem; padding: .65rem .75rem; border: 1px solid var(--color-border-strong); border-radius: var(--radius-lg); background: var(--color-surface); color: var(--color-text); text-align: left; white-space: pre-line; box-shadow: var(--color-inset-highlight) 1px 1px 0 0 inset; transition: transform .45s ease, border-color var(--transition-fast), background var(--transition-fast); }
+:deep(.vue-flow__node.dragging) { transition: none; }
 :deep(.node-symbols) { display: flex; flex: 0 0 1.1rem; flex-direction: column; align-items: center; gap: .2rem; }
 :deep(.node-symbol) { display: grid; width: 1.1rem; height: 1.1rem; place-items: center; border-radius: 50%; font-size: var(--font-size-caption); font-weight: var(--font-weight-semibold); line-height: 1; }
 :deep(.node-gender) { background: var(--color-accent-surface); color: var(--color-accent-bright); }
