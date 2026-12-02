@@ -283,9 +283,19 @@ const handleNormals: Record<HandleSide, XYPosition> = {
 }
 const nodeWidth = 220
 const nodeHeight = 64
+const horizontalGenerationSpacing = 380
 const parentRelationshipTypes = new Set(['biological_parent', 'adoptive_parent', 'foster_parent', 'step_parent'])
+const partnerRelationshipTypes = new Set(['spouse', 'former_spouse', 'partner'])
 
-function familyTreePositions(people: Person[], relationships: Relationship[]): Map<string, XYPosition> {
+function personCardHeight(person: Person, personLabel: (person: Person) => string): number {
+  const labelLines = personLabel(person).split('\n').reduce((count, line) => count + Math.max(1, Math.ceil(line.length / 18)), 0)
+  return Math.max(nodeHeight, labelLines * 23 + 24)
+}
+
+function familyTreePositions(
+  people: Person[], relationships: Relationship[], householdLanes = true,
+  personLabel: (person: Person) => string = person => [person.givenName, person.familyName].filter(Boolean).join(' ') || 'Unnamed person'
+): Map<string, XYPosition> {
   const parents = new Map(people.map(person => [person.id, person.id]))
   const findRoot = (personId: string): string => {
     const parentId = parents.get(personId)
@@ -434,18 +444,146 @@ function familyTreePositions(people: Person[], relationships: Relationship[]): M
     peopleByGeneration.set(generation, generationPeople)
   }
 
+  if (!householdLanes) {
+    for (const [generation, generationPeople] of peopleByGeneration) {
+      const firstRow = -(generationPeople.length - 1) * 60
+      generationPeople.forEach((person, row) => {
+        positions.set(person.id, { x: generation * 300, y: firstRow + row * 120 })
+      })
+    }
+
+    return positions
+  }
+
+  const householdParents = new Map(people.map(person => [person.id, person.id]))
+  const findHouseholdRoot = (personId: string): string => {
+    const parentId = householdParents.get(personId)
+    if (!parentId || parentId === personId) return personId
+
+    const rootId = findHouseholdRoot(parentId)
+    householdParents.set(personId, rootId)
+    return rootId
+  }
+
+  for (const relationship of relationships) {
+    if (!partnerRelationshipTypes.has(relationship.relationshipType)) continue
+
+    const sourceRoot = findHouseholdRoot(relationship.sourcePersonId)
+    const targetRoot = findHouseholdRoot(relationship.targetPersonId)
+    if (sourceRoot !== targetRoot) householdParents.set(targetRoot, sourceRoot)
+  }
+
+  const householdPeople = new Map<string, Person[]>()
+  for (const person of orderedPeople) {
+    const root = findHouseholdRoot(person.id)
+    const members = householdPeople.get(root) || []
+    members.push(person)
+    householdPeople.set(root, members)
+  }
+
+  const householdsByGroup = new Map<string, string[]>()
+  for (const person of orderedPeople) {
+    const group = findRoot(person.id)
+    const household = findHouseholdRoot(person.id)
+    const households = householdsByGroup.get(group) || []
+    if (!households.includes(household)) households.push(household)
+    householdsByGroup.set(group, households)
+  }
+
+  const householdGap = 60
+  const partnerGap = 20
+  const cardHeights = new Map<string, number>()
+  for (const person of people) {
+    cardHeights.set(person.id, personCardHeight(person, personLabel))
+  }
+  const householdHeight = new Map<string, number>()
+  for (const [household, members] of householdPeople) {
+    householdHeight.set(household, members.reduce((total, person) => total + (cardHeights.get(person.id) || nodeHeight), 0) +
+      Math.max(0, members.length - 1) * partnerGap)
+  }
+
+  const groupHeightForPeople = new Map<string, number>()
+  for (const group of groups) {
+    const households = householdsByGroup.get(group) || []
+    groupHeightForPeople.set(group, households.reduce((total, household) => total + (householdHeight.get(household) || nodeHeight), 0) +
+      Math.max(0, households.length - 1) * householdGap)
+  }
+
+  const groupChildren = new Map(groups.map(group => [group, [] as string[]]))
+  const childGroups = new Set<string>()
+  for (const parentGroup of groups) {
+    for (const childGroup of outgoing.get(parentGroup) || []) {
+      if ((generations.get(childGroup) || 0) <= (generations.get(parentGroup) || 0)) continue
+
+      groupChildren.get(parentGroup)?.push(childGroup)
+      childGroups.add(childGroup)
+    }
+  }
+
+  const groupHeight = new Map<string, number>()
+  const personStep = 96
+  const familyGap = 88
+  const groupsByDepth = [...groups].sort((first, second) =>
+    (generations.get(second) || 0) - (generations.get(first) || 0)
+  )
+
+  for (const group of groupsByDepth) {
+    const ownHeight = groupHeightForPeople.get(group) || personStep
+    const children = groupChildren.get(group) || []
+    const childrenHeight = children.reduce((total, child) => total + (groupHeight.get(child) || personStep), 0) +
+      Math.max(0, children.length - 1) * familyGap
+    groupHeight.set(group, Math.max(ownHeight, childrenHeight))
+  }
+
+  const placeGroup = (group: string, top: number): void => {
+    const households = householdsByGroup.get(group) || []
+    const children = groupChildren.get(group) || []
+    const height = groupHeight.get(group) || personStep
+    const ownHeight = groupHeightForPeople.get(group) || personStep
+    const ownTop = top + (height - ownHeight) / 2
+    const generation = generations.get(group) || 0
+
+    let householdTop = ownTop
+    for (const household of households) {
+      let personTop = householdTop
+      for (const person of householdPeople.get(household) || []) {
+        positions.set(person.id, { x: generation * horizontalGenerationSpacing, y: personTop })
+        personTop += (cardHeights.get(person.id) || nodeHeight) + partnerGap
+      }
+      householdTop += (householdHeight.get(household) || nodeHeight) + householdGap
+    }
+
+    const childrenHeight = children.reduce((total, child) => total + (groupHeight.get(child) || personStep), 0) +
+      Math.max(0, children.length - 1) * familyGap
+    let childTop = top + (height - childrenHeight) / 2
+    for (const child of children) {
+      placeGroup(child, childTop)
+      childTop += (groupHeight.get(child) || personStep) + familyGap
+    }
+  }
+
+  let rootTop = 0
+  for (const group of groups) {
+    if (childGroups.has(group)) continue
+
+    placeGroup(group, rootTop)
+    rootTop += (groupHeight.get(group) || personStep) + familyGap
+  }
+
+  // Keep groups left without a usable parent path visible in their generation column.
   for (const [generation, generationPeople] of peopleByGeneration) {
-    const firstRow = -(generationPeople.length - 1) * 60
-    generationPeople.forEach((person, row) => {
-      positions.set(person.id, { x: generation * 300, y: firstRow + row * 120 })
+    const unplacedPeople = generationPeople.filter(person => !positions.has(person.id))
+    unplacedPeople.forEach((person, index) => {
+      positions.set(person.id, { x: generation * horizontalGenerationSpacing, y: rootTop + index * personStep })
     })
+    if (unplacedPeople.length) rootTop += unplacedPeople.length * personStep + familyGap
   }
 
   return positions
 }
 
 function verticalFamilyTreePositions(people: Person[], relationships: Relationship[]): Map<string, XYPosition> {
-  const horizontalPositions = familyTreePositions(people, relationships)
+  const horizontalPositions = familyTreePositions(people, relationships, false)
   const positions = new Map<string, XYPosition>()
 
   for (const [personId, position] of horizontalPositions) {
@@ -624,18 +762,34 @@ function chooseEdgeHandles(
 }
 
 function familyTreeEdgeRoutes(
-  relationships: Relationship[], positions: Map<string, XYPosition>
-): Map<string, { sourceHandle: HandleSide; targetHandle: HandleSide; offset?: number; routeX?: number; routeY?: number }> {
+  relationships: Relationship[], positions: Map<string, XYPosition>, maxCardHeight = nodeHeight,
+  groupedParentByEdge = new Map<string, string>(), cardHeights = new Map<string, number>()
+): Map<string, {
+  sourceHandle: HandleSide
+  targetHandle: HandleSide
+  routeX?: number
+  routeY?: number
+  familyJunctionX?: number
+  otherParentY?: number
+}> {
   const generationLanes = new Map<number, number>()
   const adjacentGapCounts = new Map<string, number>()
-  const adjacentGapLanes = new Map<string, number>()
-  const routes = new Map<string, { sourceHandle: HandleSide; targetHandle: HandleSide; offset?: number; routeX?: number; routeY?: number }>()
+  const adjacentRelationshipsByGap = new Map<string, Relationship[]>()
+  const adjacentLaneByRelationship = new Map<string, number>()
+  const routes = new Map<string, {
+    sourceHandle: HandleSide
+    targetHandle: HandleSide
+    routeX?: number
+    routeY?: number
+    familyJunctionX?: number
+    otherParentY?: number
+  }>()
   const { topRouteY, bottomRouteY } = [...positions.values()].reduce((bounds, position) => ({
     topRouteY: Math.min(bounds.topRouteY, position.y),
     bottomRouteY: Math.max(bounds.bottomRouteY, position.y)
   }), { topRouteY: Number.POSITIVE_INFINITY, bottomRouteY: Number.NEGATIVE_INFINITY })
   const topRoute = topRouteY - 48
-  const bottomRoute = bottomRouteY + nodeHeight + 48
+  const bottomRoute = bottomRouteY + maxCardHeight + 48
   let longRouteCount = 0
 
   for (const relationship of relationships) {
@@ -643,11 +797,27 @@ function familyTreeEdgeRoutes(
     const targetPosition = positions.get(relationship.targetPersonId)
     if (!sourcePosition || !targetPosition) continue
 
-    const generationDistance = Math.abs(targetPosition.x - sourcePosition.x)
-    if (generationDistance === 0 || generationDistance > 300) continue
+    if (sourcePosition.x === targetPosition.x || Math.abs(targetPosition.x - sourcePosition.x) > horizontalGenerationSpacing) continue
 
     const gapKey = `${Math.min(sourcePosition.x, targetPosition.x)}:${Math.max(sourcePosition.x, targetPosition.x)}`
     adjacentGapCounts.set(gapKey, (adjacentGapCounts.get(gapKey) || 0) + 1)
+    adjacentRelationshipsByGap.set(gapKey, [...(adjacentRelationshipsByGap.get(gapKey) || []), relationship])
+  }
+
+  for (const [gapKey, gapRelationships] of adjacentRelationshipsByGap) {
+    gapRelationships.sort((first, second) => {
+      const firstSource = positions.get(first.sourcePersonId)!
+      const firstTarget = positions.get(first.targetPersonId)!
+      const secondSource = positions.get(second.sourcePersonId)!
+      const secondTarget = positions.get(second.targetPersonId)!
+      const firstLeftY = firstSource.x < firstTarget.x ? firstSource.y : firstTarget.y
+      const firstRightY = firstSource.x < firstTarget.x ? firstTarget.y : firstSource.y
+      const secondLeftY = secondSource.x < secondTarget.x ? secondSource.y : secondTarget.y
+      const secondRightY = secondSource.x < secondTarget.x ? secondTarget.y : secondSource.y
+      return firstLeftY - secondLeftY || firstRightY - secondRightY || first.id.localeCompare(second.id)
+    })
+    gapRelationships.forEach((relationship, lane) => adjacentLaneByRelationship.set(relationship.id, lane))
+    adjacentGapCounts.set(gapKey, gapRelationships.length)
   }
 
   for (const relationship of relationships) {
@@ -655,31 +825,50 @@ function familyTreeEdgeRoutes(
     const targetPosition = positions.get(relationship.targetPersonId)
     if (!sourcePosition || !targetPosition) continue
 
+    if (sourcePosition.x === targetPosition.x && partnerRelationshipTypes.has(relationship.relationshipType)) {
+      const sourceAbove = sourcePosition.y < targetPosition.y ||
+        (sourcePosition.y === targetPosition.y && relationship.sourcePersonId < relationship.targetPersonId)
+      routes.set(relationship.id, {
+        sourceHandle: sourceAbove ? 'bottom' : 'top',
+        targetHandle: sourceAbove ? 'top' : 'bottom'
+      })
+      continue
+    }
+
     if (sourcePosition.x !== targetPosition.x) {
       const sourceToRight = targetPosition.x > sourcePosition.x
       const route = {
         sourceHandle: sourceToRight ? 'right' as const : 'left' as const,
         targetHandle: sourceToRight ? 'left' as const : 'right' as const
       }
-
-      if (Math.abs(targetPosition.x - sourcePosition.x) > 300) {
+      if (Math.abs(targetPosition.x - sourcePosition.x) > horizontalGenerationSpacing) {
         const lane = longRouteCount++
-        const laneOffset = Math.floor(lane / 2) * 24
+        const laneOffset = Math.ceil((lane + 1) / 2) * 24
         routes.set(relationship.id, {
           ...route,
           routeY: lane % 2 === 0 ? topRoute - laneOffset : bottomRoute + laneOffset
         })
       } else {
         const gapKey = `${Math.min(sourcePosition.x, targetPosition.x)}:${Math.max(sourcePosition.x, targetPosition.x)}`
-        const lane = adjacentGapLanes.get(gapKey) || 0
-        adjacentGapLanes.set(gapKey, lane + 1)
-        const laneCount = Math.min(adjacentGapCounts.get(gapKey) || 1, 3)
+        const lane = adjacentLaneByRelationship.get(relationship.id) || 0
+        const laneCount = adjacentGapCounts.get(gapKey) || 1
         const gapStart = Math.min(sourcePosition.x, targetPosition.x) + nodeWidth
         const gapWidth = Math.max(sourcePosition.x, targetPosition.x) - gapStart
+        const routeX = gapStart + gapWidth * (lane + 1) / (laneCount + 1)
+        const otherParentId = groupedParentByEdge.get(relationship.id)
+        const otherParentPosition = otherParentId ? positions.get(otherParentId) : undefined
+        const familyJunctionOffset = laneCount > 1 ? lane * (gapWidth - 56) / (laneCount - 1) : 0
+        const familyJunctionX = otherParentPosition
+          ? Math.min(sourcePosition.x + nodeWidth + 40 + familyJunctionOffset, targetPosition.x - 16)
+          : undefined
 
         routes.set(relationship.id, {
           ...route,
-          routeX: gapStart + gapWidth * ((lane % laneCount) + 1) / (laneCount + 1)
+          routeX: familyJunctionX || routeX,
+          ...(otherParentId && otherParentPosition ? {
+            familyJunctionX,
+            otherParentY: otherParentPosition.y + (cardHeights.get(otherParentId) || nodeHeight) / 2
+          } : {})
         })
       }
 
@@ -692,11 +881,56 @@ function familyTreeEdgeRoutes(
     routes.set(relationship.id, {
       sourceHandle: side,
       targetHandle: side,
-      offset: 24 + Math.floor(lane / 2) * 18
+      routeX: sourcePosition.x + (side === 'right' ? nodeWidth + 32 : -32) + Math.floor(lane / 2) * (side === 'right' ? 24 : -24)
     })
   }
 
   return routes
+}
+
+function horizontalFamilyTreeRelationships(
+  relationships: Relationship[], positions: Map<string, XYPosition>
+): { relationships: Relationship[]; groupedParentByEdge: Map<string, string> } {
+  const biologicalParentsByChild = new Map<string, Relationship[]>()
+  for (const relationship of relationships) {
+    if (relationship.relationshipType !== 'biological_parent') continue
+
+    const parents = biologicalParentsByChild.get(relationship.targetPersonId) || []
+    parents.push(relationship)
+    biologicalParentsByChild.set(relationship.targetPersonId, parents)
+  }
+
+  const keptBiologicalParentByChild = new Map<string, string>()
+  const groupedParentByEdge = new Map<string, string>()
+  for (const [childId, parentRelationships] of biologicalParentsByChild) {
+    const parentIds = [...new Set(parentRelationships.map(relationship => relationship.sourcePersonId))]
+    if (parentIds.length !== 2) continue
+
+    const childPosition = positions.get(childId)
+    const parentPositions = parentIds.map(parentId => positions.get(parentId))
+    if (!childPosition || !parentPositions[0] || !parentPositions[1] ||
+      parentPositions[0].x !== parentPositions[1].x || childPosition.x <= parentPositions[0].x) continue
+
+    const parentEdges = parentIds.map(parentId => parentRelationships
+      .filter(relationship => relationship.sourcePersonId === parentId)
+      .sort((first, second) => first.id.localeCompare(second.id))[0])
+    parentEdges.sort((first, second) => {
+      const firstDistance = Math.abs((positions.get(first.sourcePersonId)?.y || 0) - (childPosition?.y || 0))
+      const secondDistance = Math.abs((positions.get(second.sourcePersonId)?.y || 0) - (childPosition?.y || 0))
+      return firstDistance - secondDistance || first.sourcePersonId.localeCompare(second.sourcePersonId)
+    })
+    keptBiologicalParentByChild.set(childId, parentEdges[0].id)
+    groupedParentByEdge.set(parentEdges[0].id, parentEdges[1].sourcePersonId)
+  }
+
+  return {
+    relationships: relationships.filter(relationship =>
+      relationship.relationshipType !== 'biological_parent' ||
+      !keptBiologicalParentByChild.has(relationship.targetPersonId) ||
+      keptBiologicalParentByChild.get(relationship.targetPersonId) === relationship.id
+    ),
+    groupedParentByEdge
+  }
 }
 
 export function toFamilyGraph(
@@ -734,12 +968,27 @@ export function toFamilyGraph(
     : showIsolatedPeople ? people : people.filter(person => connectedPeople.has(person.id))
   const visibleIds = new Set(visiblePeople.map(person => person.id))
   const positionsById = layout === 'family-tree'
-    ? familyTreePositions(visiblePeople, visibleRelationships)
+    ? familyTreePositions(visiblePeople, visibleRelationships, true, personLabel)
     : layout === 'vertical-family-tree'
       ? verticalFamilyTreePositions(visiblePeople, visibleRelationships)
       : layoutPositions(visiblePeople, visibleRelationships, positions, layoutSeed)
-  const edgeHandles = chooseEdgeHandles(visibleRelationships, positionsById)
-  const familyTreeRoutes = layout === 'family-tree' ? familyTreeEdgeRoutes(visibleRelationships, positionsById) : new Map()
+  const horizontalRelationships = layout === 'family-tree'
+    ? horizontalFamilyTreeRelationships(visibleRelationships, positionsById)
+    : { relationships: visibleRelationships, groupedParentByEdge: new Map<string, string>() }
+  const renderedRelationships = horizontalRelationships.relationships
+  const edgeHandles = chooseEdgeHandles(renderedRelationships, positionsById)
+  const cardHeights = new Map<string, number>()
+  if (layout === 'family-tree') {
+    for (const person of visiblePeople) cardHeights.set(person.id, personCardHeight(person, personLabel))
+  }
+  const familyTreeRoutes = layout === 'family-tree'
+    ? familyTreeEdgeRoutes(
+      renderedRelationships, positionsById,
+      Math.max(nodeHeight, ...cardHeights.values()),
+      horizontalRelationships.groupedParentByEdge,
+      cardHeights
+    )
+    : new Map()
   const verticalTreeRoutes = layout === 'vertical-family-tree'
     ? verticalFamilyTreeEdgeRoutes(visibleRelationships, relationships, positionsById)
     : new Map()
@@ -756,6 +1005,7 @@ export function toFamilyGraph(
     ].filter(Boolean).join(' ') || undefined,
     selected: person.id === selectedPersonId,
     position: positionsById.get(person.id) || { x: (index % 5) * 230, y: Math.floor(index / 5) * 150 },
+    ...(layout === 'family-tree' ? { style: { width: `${nodeWidth}px` } } : {}),
     data: {
       personId: person.id,
       label: personLabel(person),
@@ -764,7 +1014,7 @@ export function toFamilyGraph(
       hiddenBranchCount: verticalBranch.hiddenBranchCounts.get(person.id) || 0
     }
   }))
-  const edges: Edge[] = visibleRelationships
+  const edges: Edge[] = renderedRelationships
     .filter(relationship => visibleIds.has(relationship.sourcePersonId) && visibleIds.has(relationship.targetPersonId))
     .map(relationship => {
       const familyTreeRoute = familyTreeRoutes.get(relationship.id)
@@ -780,11 +1030,13 @@ export function toFamilyGraph(
         ...(familyTreeRoute ? {
           sourceHandle: familyTreeRoute.sourceHandle,
           targetHandle: familyTreeRoute.targetHandle,
-          ...(familyTreeRoute.offset === undefined ? {} : { pathOptions: { offset: familyTreeRoute.offset } }),
-          ...(familyTreeRoute.routeX === undefined && familyTreeRoute.routeY === undefined ? {} : {
+          ...(familyTreeRoute.routeX === undefined && familyTreeRoute.routeY === undefined &&
+            familyTreeRoute.familyJunctionX === undefined ? {} : {
             data: {
               ...(familyTreeRoute.routeX === undefined ? {} : { routeX: familyTreeRoute.routeX }),
-              ...(familyTreeRoute.routeY === undefined ? {} : { routeY: familyTreeRoute.routeY })
+              ...(familyTreeRoute.routeY === undefined ? {} : { routeY: familyTreeRoute.routeY }),
+              ...(familyTreeRoute.familyJunctionX === undefined ? {} : { familyJunctionX: familyTreeRoute.familyJunctionX }),
+              ...(familyTreeRoute.otherParentY === undefined ? {} : { otherParentY: familyTreeRoute.otherParentY })
             }
           })
         } : {}),
@@ -792,7 +1044,8 @@ export function toFamilyGraph(
         ...(verticalTreeRoute ? { data: verticalTreeRoute } : {}),
         label: relationshipLabel(relationship.relationshipType),
         type: verticalTreeRoute ? 'vertical-family-tree' :
-          familyTreeRoute?.routeX === undefined && familyTreeRoute?.routeY === undefined ? 'smoothstep' : 'family-tree',
+          familyTreeRoute?.routeX === undefined && familyTreeRoute?.routeY === undefined &&
+          familyTreeRoute?.familyJunctionX === undefined ? 'smoothstep' : 'family-tree',
         animated: false,
         style: {
           ...relationshipStyles[relationship.relationshipType]?.style,

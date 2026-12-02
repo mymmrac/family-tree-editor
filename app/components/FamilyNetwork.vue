@@ -222,9 +222,14 @@ function familyTreePath(edge: {
   targetY: number
   sourcePosition: Position
   targetPosition: Position
-  data?: { routeX?: number; routeY?: number }
+  data?: {
+    routeX?: number
+    routeY?: number
+    familyJunctionX?: number
+    otherParentY?: number
+  }
 }): string {
-  if (edge.data?.routeX === undefined && edge.data?.routeY === undefined) return ''
+  if (edge.data?.routeX === undefined && edge.data?.routeY === undefined && edge.data?.familyJunctionX === undefined) return ''
 
   return familyTreeEdgePath(
     edge.sourceX,
@@ -234,7 +239,9 @@ function familyTreePath(edge: {
     edge.sourcePosition === Position.Right ? 'right' : 'left',
     edge.targetPosition === Position.Right ? 'right' : 'left',
     edge.data.routeY,
-    edge.data.routeX
+    edge.data.routeX,
+    edge.data.familyJunctionX,
+    edge.data.otherParentY
   )
 }
 

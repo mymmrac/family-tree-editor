@@ -404,6 +404,15 @@ biological, adoptive, foster, and step-parent relationships. Symmetric
 spouse and sibling relationships keep people in the same generation;
 other relationship types do not determine generation placement. Its
 layout is deterministic and independent of saved network node positions.
+When a child has exactly two distinct biological parents, join both parent
+lines at a shared junction, then draw one child path in the horizontal view.
+Give each child a separate junction so its path stays distinct, and keep both
+relationship records in the family data.
+Vertical spacing follows family branches: recorded partners stay adjacent
+within compact household groups, card height follows the displayed label,
+parent groups align with the children they connect to, and unrelated branches
+may have gaps between them. Sibling links keep people in the same generation
+without merging their household groups.
 People without visible relationships are grouped in a separate column
 after connected generations.
 
