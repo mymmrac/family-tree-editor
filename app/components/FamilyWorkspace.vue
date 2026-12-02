@@ -454,9 +454,6 @@ async function savePersonDraft(): Promise<void> {
       tags: [...personDraft.tags], customFields: { ...customValues }, sourceIds: [...personDraft.sourceIds],
       createdAt: existing?.createdAt || now, updatedAt: now
     })
-    people.value = existing
-      ? people.value.map(person => person.id === savedPerson.id ? savedPerson : person)
-      : [...people.value, savedPerson]
     const pendingRelationship = pendingRelatedPerson.value
     if (pendingRelationship) {
       const relationshipEndpoints = pendingRelationship.relationshipType === 'parent'
@@ -470,6 +467,9 @@ async function savePersonDraft(): Promise<void> {
       })
       pendingRelatedPerson.value = null
     }
+    people.value = existing
+      ? people.value.map(person => person.id === savedPerson.id ? savedPerson : person)
+      : [...people.value, savedPerson]
     selectedPersonId.value = personId
     panel.value = null
     await updateStorageEstimate()

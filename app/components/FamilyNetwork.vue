@@ -63,6 +63,11 @@ const connectionStartPersonId = ref<string>()
 const layoutVersion = ref(0)
 const edgeRouteVersion = ref(0)
 let flowStore: VueFlowStore | undefined
+let previousGraphNodeIds = new Set<string>()
+let newlyAddedSelectedPersonId: string | undefined
+let generatedPositionLayout: 'network' | 'family-tree' | 'vertical-family-tree' | undefined
+let generatedPositionSeed: number | undefined
+let generatedNodePositions: Record<string, XYPosition> = {}
 const contextMenuStyle = computed(() => {
   const position = contextMenuPosition.value
   if (!position) return undefined
@@ -76,19 +81,38 @@ const contextMenuStyle = computed(() => {
 const graph = computed(() => {
   edgeRouteVersion.value
 
-  return toFamilyGraph(
+  if (generatedPositionLayout !== props.layout || generatedPositionSeed !== props.layoutSeed) {
+    generatedPositionLayout = props.layout
+    generatedPositionSeed = props.layoutSeed
+    generatedNodePositions = {}
+  }
+
+  const nextGraph = toFamilyGraph(
     props.people,
     props.relationships,
     props.hiddenRelationshipTypes,
     type => props.relationshipLabels[type] || type.replaceAll('_', ' '),
     person => props.personLabels[person.id] || '',
     props.selectedPersonId,
-    props.nodePositions,
+    { ...generatedNodePositions, ...props.nodePositions },
     props.showIsolatedPeople,
     props.layoutSeed,
     props.layout,
     props.branchRootId
   )
+
+  const nextNodeIds = new Set(nextGraph.nodes.map(node => node.id))
+  for (const node of nextGraph.nodes) {
+    if (previousGraphNodeIds.has(node.id)) continue
+    node.class = [node.class, 'new-node'].filter(Boolean).join(' ')
+    if (node.id === props.selectedPersonId) newlyAddedSelectedPersonId = node.id
+  }
+  for (const node of nextGraph.nodes) {
+    generatedNodePositions[node.id] = { ...node.position }
+  }
+  previousGraphNodeIds = nextNodeIds
+
+  return nextGraph
 })
 
 const parentRelationshipTypes = new Set(['biological_parent', 'adoptive_parent', 'foster_parent', 'step_parent'])
@@ -108,13 +132,18 @@ function saveNodePosition(event: { node: Node }): void {
 
 async function centerSelectedPerson(): Promise<void> {
   await nextTick()
-  await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+  const personId = props.selectedPersonId
+  if (!personId) return
 
-  if (!props.selectedPersonId) return
-
-  const store = flowStore
-  const node = store?.findNode(props.selectedPersonId)
-  if (!store || !node || !node.dimensions.width || !node.dimensions.height) return
+  let store: VueFlowStore | undefined
+  let node: ReturnType<VueFlowStore['findNode']> | undefined
+  for (let attempt = 0; attempt < 10; attempt++) {
+    await new Promise<void>(resolve => requestAnimationFrame(resolve))
+    store = flowStore
+    node = store?.findNode(personId)
+    if (node?.dimensions.width && node.dimensions.height) break
+  }
+  if (!store || !node?.dimensions.width || !node.dimensions.height) return
 
   const zoom = store.getViewport().zoom
 
@@ -140,7 +169,13 @@ function onFlowInit(store: VueFlowStore): void {
   }
 }
 
-watch(() => props.selectedPersonId, () => {
+watch(() => props.selectedPersonId, async personId => {
+  await nextTick()
+  if (!personId) return
+  if (personId === newlyAddedSelectedPersonId) {
+    newlyAddedSelectedPersonId = undefined
+    return
+  }
   void centerSelectedPerson()
 })
 
@@ -464,6 +499,7 @@ function verticalFamilyTreePath(edge: {
 .branch-separator { color: var(--color-text-dim); }
 :deep(.vue-flow) { background: var(--color-bg); }
 :deep(.vue-flow__node) { display: flex; min-width: 140px; max-width: 220px; align-items: center; gap: .55rem; padding: .65rem .75rem; border: 1px solid var(--color-border-strong); border-radius: var(--radius-lg); background: var(--color-surface); color: var(--color-text); text-align: left; white-space: pre-line; box-shadow: var(--color-inset-highlight) 1px 1px 0 0 inset; transition: transform .45s ease, border-color var(--transition-fast), background var(--transition-fast); }
+:deep(.vue-flow__node.new-node) { transition: border-color var(--transition-fast), background var(--transition-fast); }
 :deep(.vue-flow__node.dragging) { transition: none; }
 :deep(.node-symbols) { display: flex; flex: 0 0 1.1rem; flex-direction: column; align-items: center; gap: .2rem; }
 :deep(.node-symbol) { display: grid; width: 1.1rem; height: 1.1rem; place-items: center; border-radius: 50%; font-size: var(--font-size-caption); font-weight: var(--font-weight-semibold); line-height: 1; }
