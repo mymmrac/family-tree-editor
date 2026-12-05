@@ -284,12 +284,14 @@ function familyTreePath(edge: {
   sourcePosition: Position
   targetPosition: Position
   data?: {
+    sharedFamilyPath?: string
     routeX?: number
     routeY?: number
     familyJunctionX?: number
     otherParentY?: number
   }
 }): string {
+  if (edge.data?.sharedFamilyPath) return edge.data.sharedFamilyPath
   if (edge.data?.routeX === undefined && edge.data?.routeY === undefined && edge.data?.familyJunctionX === undefined) return ''
 
   return familyTreeEdgePath(
