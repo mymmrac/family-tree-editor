@@ -28,6 +28,7 @@ Each explicitly recorded relationship is represented by an edge.
 - Symmetric relationships (spouse, partner, sibling) do not use arrows.
 - Use one stable, high-contrast color per relationship type; all instances of the same type share a color. Keep biological parent, spouse, and sibling colors clearly distinct.
 - Display relationship type on hover, keyboard focus, or selection.
+- In the horizontal family-tree layout, selecting a shared parent path highlights the parent pair's paths to all shared children. Selecting an individual child branch highlights only that child's parent relationships and branch.
 - Use different line styles or icons in addition to colors.
 
 Never infer relationships from other relationships:

@@ -62,6 +62,7 @@ const contextMenuPersonId = ref<string>()
 const connectionStartPersonId = ref<string>()
 const layoutVersion = ref(0)
 const edgeRouteVersion = ref(0)
+const interactedEdgeId = ref('')
 let flowStore: VueFlowStore | undefined
 let previousGraphNodeIds = new Set<string>()
 let newlyAddedSelectedPersonId: string | undefined
@@ -98,7 +99,8 @@ const graph = computed(() => {
     props.showIsolatedPeople,
     props.layoutSeed,
     props.layout,
-    props.branchRootId
+    props.branchRootId,
+    interactedEdgeId.value
   )
 
   const nextNodeIds = new Set(nextGraph.nodes.map(node => node.id))
@@ -186,11 +188,17 @@ function rearrange(): void {
 
 function selectNode(event: { node: { id: string } }): void {
   closeContextMenu()
+  interactedEdgeId.value = ''
   emit('selectPerson', event.node.id)
+}
+
+function interactWithEdge(event: { edge: { id: string } }): void {
+  interactedEdgeId.value = event.edge.id
 }
 
 function deselectNode(): void {
   closeContextMenu()
+  interactedEdgeId.value = ''
   emit('selectPerson', '')
 }
 
@@ -409,6 +417,7 @@ function verticalFamilyTreePath(edge: {
       @connect-end="endRelationshipConnection"
       @node-drag-stop="saveNodePosition"
       @node-click="selectNode"
+      @edge-click="interactWithEdge"
       @node-context-menu="openNodeContextMenu"
       @pane-click="deselectNode"
       @pane-context-menu="openContextMenu"

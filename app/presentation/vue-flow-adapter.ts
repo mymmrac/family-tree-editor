@@ -1006,9 +1006,17 @@ export function toFamilyGraph(
   showIsolatedPeople = true,
   layoutSeed = 0,
   layout: 'network' | 'family-tree' | 'vertical-family-tree' = 'network',
-  branchRootId = ''
+  branchRootId = '',
+  interactedEdgeId = ''
 ): { nodes: Node[]; edges: Edge[] } {
   const peopleById = new Set(people.map(person => person.id))
+  const relationshipsByChild = new Map<string, Relationship[]>()
+  for (const relationship of relationships) {
+    if (relationship.relationshipType !== 'biological_parent') continue
+    const parentRelationships = relationshipsByChild.get(relationship.targetPersonId) || []
+    parentRelationships.push(relationship)
+    relationshipsByChild.set(relationship.targetPersonId, parentRelationships)
+  }
   const filteredRelationships = relationships.filter(relationship =>
     !hiddenTypes.includes(relationship.relationshipType) &&
     peopleById.has(relationship.sourcePersonId) && peopleById.has(relationship.targetPersonId)
@@ -1042,6 +1050,34 @@ export function toFamilyGraph(
     ? horizontalFamilyTreeRelationships(visibleRelationships, positionsById, cardHeights)
     : { relationships: visibleRelationships, sharedFamilyPathByEdge: new Map<string, string>() }
   const renderedRelationships = horizontalRelationships.relationships
+  const highlightedFamilyEdgeIds = new Set<string>()
+  if (layout === 'family-tree' && interactedEdgeId) {
+    const interactedEdge = renderedRelationships.find(relationship => relationship.id === interactedEdgeId)
+    if (interactedEdge?.relationshipType === 'biological_parent') {
+      const parents = (relationshipsByChild.get(interactedEdge.targetPersonId) || [])
+        .filter(relationship => relationship.relationshipType === 'biological_parent')
+      const parentIds = new Set(parents.map(relationship => relationship.sourcePersonId))
+      const isSharedPath = horizontalRelationships.sharedFamilyPathByEdge.has(interactedEdge.id)
+      const children = relationships.filter(relationship =>
+        relationship.relationshipType === 'biological_parent' &&
+        parentIds.has(relationship.sourcePersonId) &&
+        (relationshipsByChild.get(relationship.targetPersonId) || [])
+          .filter(parent => parent.relationshipType === 'biological_parent')
+          .every(parent => parentIds.has(parent.sourcePersonId)) &&
+        [...parentIds].every(parentId =>
+          (relationshipsByChild.get(relationship.targetPersonId) || []).some(parent =>
+            parent.relationshipType === 'biological_parent' && parent.sourcePersonId === parentId
+          )
+        )
+      )
+      const highlightedChildren = isSharedPath ? children : children.filter(relationship =>
+        relationship.targetPersonId === interactedEdge.targetPersonId
+      )
+      for (const relationship of highlightedChildren) highlightedFamilyEdgeIds.add(relationship.id)
+    } else if (interactedEdge) {
+      highlightedFamilyEdgeIds.add(interactedEdge.id)
+    }
+  }
   const edgeHandles = chooseEdgeHandles(renderedRelationships, positionsById)
   const familyTreeRoutes = layout === 'family-tree'
     ? familyTreeEdgeRoutes(
@@ -1108,7 +1144,12 @@ export function toFamilyGraph(
         animated: false,
         style: {
           ...relationshipStyles[relationship.relationshipType]?.style,
-          stroke: layout === 'vertical-family-tree' ? 'var(--color-border-strong)' : edgeColor
+          stroke: highlightedFamilyEdgeIds.has(relationship.id)
+            ? 'var(--color-accent)'
+            : layout === 'vertical-family-tree' ? 'var(--color-border-strong)' : edgeColor,
+          ...(highlightedFamilyEdgeIds.size > 0
+            ? highlightedFamilyEdgeIds.has(relationship.id) ? { strokeWidth: 4, opacity: 1 } : { opacity: 0.2 }
+            : {})
         },
         ...(layout === 'vertical-family-tree' || relationshipStyles[relationship.relationshipType]?.directed === false
           ? {}
