@@ -63,6 +63,7 @@ const connectionStartPersonId = ref<string>()
 const layoutVersion = ref(0)
 const edgeRouteVersion = ref(0)
 const interactedEdgeId = ref('')
+const hoveredEdgeId = ref('')
 let flowStore: VueFlowStore | undefined
 let previousGraphNodeIds = new Set<string>()
 let newlyAddedSelectedPersonId: string | undefined
@@ -100,7 +101,7 @@ const graph = computed(() => {
     props.layoutSeed,
     props.layout,
     props.branchRootId,
-    interactedEdgeId.value
+    hoveredEdgeId.value || interactedEdgeId.value
   )
 
   const nextNodeIds = new Set(nextGraph.nodes.map(node => node.id))
@@ -194,6 +195,14 @@ function selectNode(event: { node: { id: string } }): void {
 
 function interactWithEdge(event: { edge: { id: string } }): void {
   interactedEdgeId.value = event.edge.id
+}
+
+function hoverEdge(event: { edge: { id: string } }): void {
+  hoveredEdgeId.value = event.edge.id
+}
+
+function leaveEdge(): void {
+  hoveredEdgeId.value = ''
 }
 
 function deselectNode(): void {
@@ -418,6 +427,8 @@ function verticalFamilyTreePath(edge: {
       @node-drag-stop="saveNodePosition"
       @node-click="selectNode"
       @edge-click="interactWithEdge"
+      @edge-mouse-enter="hoverEdge"
+      @edge-mouse-leave="leaveEdge"
       @node-context-menu="openNodeContextMenu"
       @pane-click="deselectNode"
       @pane-context-menu="openContextMenu"
@@ -534,7 +545,7 @@ function verticalFamilyTreePath(edge: {
 :deep(.vue-flow__handle) { width: 16px; height: 16px; border: 2px solid var(--color-surface); }
 :deep(.vue-flow__node:not(.selected) .vue-flow__handle) { opacity: 0; pointer-events: none; }
 :deep(.vue-flow__node:not(.selected):hover .vue-flow__handle), :deep(.vue-flow__node.selected .vue-flow__handle) { opacity: 1; pointer-events: auto; }
-:deep(.vue-flow__edge-path) { transition: stroke-width var(--transition-fast); }
+:deep(.vue-flow__edge-path) { transition: stroke 320ms ease-in-out, opacity 320ms ease-in-out, stroke-width var(--transition-fast); }
 :deep(.vue-flow__connection-path) { stroke-width: 2; }
 :deep(.vue-flow__edge:hover .vue-flow__edge-path), :deep(.vue-flow__edge.selected .vue-flow__edge-path), :deep(.vue-flow__edge:focus-visible .vue-flow__edge-path) { stroke-width: 3; }
 :deep(.vue-flow__edge-text), :deep(.vue-flow__edge-textbg) { opacity: 0; transition: opacity var(--transition-fast); }

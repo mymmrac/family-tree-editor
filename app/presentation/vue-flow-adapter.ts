@@ -1144,6 +1144,7 @@ export function toFamilyGraph(
         animated: false,
         style: {
           ...relationshipStyles[relationship.relationshipType]?.style,
+          transition: 'stroke 800ms ease-in-out, opacity 600ms ease-in-out, stroke-width 400ms ease',
           stroke: highlightedFamilyEdgeIds.has(relationship.id)
             ? 'var(--color-accent)'
             : layout === 'vertical-family-tree' ? 'var(--color-border-strong)' : edgeColor,
