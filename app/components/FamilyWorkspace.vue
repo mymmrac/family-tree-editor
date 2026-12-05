@@ -58,6 +58,7 @@ const peopleDisplayLimit = ref(200)
 const hiddenRelationshipTypes = ref<string[]>([])
 const focusHops = ref(1)
 const layoutSeed = ref(0)
+const personAdditionToken = ref(0)
 const nodePositions = ref<Record<string, XYPosition>>({})
 const showIsolatedPeople = ref(true)
 const focusedView = ref(false)
@@ -321,13 +322,12 @@ async function refresh(): Promise<void> {
     return
   }
   const treeId = activeTreeId.value
-  visualizer.value = 'network'
-  hiddenRelationshipTypes.value = []
   const preference = await getVisualizerPreference(treeId, 'workspace')
-  if (preference?.data.visualizer === 'timeline' || preference?.data.visualizer === 'network' ||
-    preference?.data.visualizer === 'family-tree' || preference?.data.visualizer === 'vertical-family-tree') {
-    visualizer.value = preference.data.visualizer
-  }
+  const savedVisualizer = preference?.data.visualizer
+  visualizer.value = savedVisualizer === 'timeline' || savedVisualizer === 'network' ||
+    savedVisualizer === 'family-tree' || savedVisualizer === 'vertical-family-tree'
+    ? savedVisualizer
+    : 'network'
   const savedHiddenTypes = preference?.data?.hiddenRelationshipTypes
   hiddenRelationshipTypes.value = Array.isArray(savedHiddenTypes)
     ? savedHiddenTypes.filter((type): type is string => typeof type === 'string')
@@ -465,6 +465,7 @@ async function savePersonDraft(): Promise<void> {
         id: crypto.randomUUID(), treeId: activeTreeId.value, ...relationshipEndpoints,
         createdAt: now, updatedAt: now
       })
+      relationships.value = await listRelationships(activeTreeId.value)
       pendingRelatedPerson.value = null
     }
     people.value = existing
@@ -473,7 +474,7 @@ async function savePersonDraft(): Promise<void> {
     selectedPersonId.value = personId
     panel.value = null
     await updateStorageEstimate()
-  })
+  }, false)
 }
 
 function openRelatedPerson(
@@ -484,6 +485,8 @@ function openRelatedPerson(
 }
 
 function openPerson(person?: Person): void {
+  if (!person) personAdditionToken.value++
+
   Object.assign(personDraft, {
     id: person?.id || '', givenName: person?.givenName || '', middleName: person?.middleName || '',
     familyName: person?.familyName || '', birthName: person?.birthName || '', preferredName: person?.preferredName || '',
@@ -1122,6 +1125,7 @@ onBeforeUnmount(() => {
             :selected-person-id="selectedPersonId"
             :focused="focusedView"
             :focus-hops="focusHops"
+            :person-addition-token="personAdditionToken"
             :layout-seed="layoutSeed"
             :node-positions="nodePositions"
             :show-isolated-people="showIsolatedPeople"

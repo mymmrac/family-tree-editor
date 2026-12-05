@@ -18,6 +18,7 @@ const props = defineProps<{
   selectedPersonId: string
   focused: boolean
   focusHops: number
+  personAdditionToken: number
   layoutSeed: number
   nodePositions: Record<string, XYPosition>
   showIsolatedPeople: boolean
@@ -66,7 +67,8 @@ const interactedEdgeId = ref('')
 const hoveredEdgeId = ref('')
 let flowStore: VueFlowStore | undefined
 let previousGraphNodeIds = new Set<string>()
-let newlyAddedSelectedPersonId: string | undefined
+let pendingAddedPersonId: string | undefined
+let viewportBeforePersonAddition: { x: number; y: number; zoom: number } | undefined
 let generatedPositionLayout: 'network' | 'family-tree' | 'vertical-family-tree' | undefined
 let generatedPositionSeed: number | undefined
 let generatedNodePositions: Record<string, XYPosition> = {}
@@ -108,7 +110,6 @@ const graph = computed(() => {
   for (const node of nextGraph.nodes) {
     if (previousGraphNodeIds.has(node.id)) continue
     node.class = [node.class, 'new-node'].filter(Boolean).join(' ')
-    if (node.id === props.selectedPersonId) newlyAddedSelectedPersonId = node.id
   }
   for (const node of nextGraph.nodes) {
     generatedNodePositions[node.id] = { ...node.position }
@@ -157,6 +158,44 @@ async function centerSelectedPerson(): Promise<void> {
   )
 }
 
+async function focusNewlyAddedPerson(personId: string): Promise<void> {
+  await nextTick()
+
+  const storeAtRender = flowStore
+  if (storeAtRender && viewportBeforePersonAddition) {
+    await storeAtRender.setViewport(viewportBeforePersonAddition, { duration: 0 })
+    viewportBeforePersonAddition = undefined
+  }
+
+  let store: VueFlowStore | undefined
+  let node: ReturnType<VueFlowStore['findNode']> | undefined
+  let previousPosition: XYPosition | undefined
+  let stableFrames = 0
+  for (let attempt = 0; attempt < 20; attempt++) {
+    await new Promise<void>(resolve => requestAnimationFrame(resolve))
+    store = flowStore
+    node = store?.findNode(personId)
+    if (!node?.dimensions.width || !node.dimensions.height) continue
+
+    const position = node.computedPosition
+    if (previousPosition?.x === position.x && previousPosition.y === position.y) {
+      stableFrames++
+      if (stableFrames >= 2) break
+    } else {
+      previousPosition = { x: position.x, y: position.y }
+      stableFrames = 0
+    }
+  }
+  if (!store || !node?.dimensions.width || !node.dimensions.height || stableFrames < 2) return
+
+  const zoom = store.getViewport().zoom
+  void store.setCenter(
+    node.computedPosition.x + node.dimensions.width / 2,
+    node.computedPosition.y + node.dimensions.height / 2,
+    { duration: 500, zoom }
+  )
+}
+
 async function initializeViewport(): Promise<void> {
   await nextTick()
   await flowStore?.fitView({ minZoom: 0.5, maxZoom: 0.5 })
@@ -172,11 +211,28 @@ function onFlowInit(store: VueFlowStore): void {
   }
 }
 
+watch(() => props.personAdditionToken, () => {
+  viewportBeforePersonAddition = flowStore?.getViewport()
+}, { flush: 'sync' })
+
+watch(() => props.people.map(person => person.id), (personIds, previousPersonIds) => {
+  const previousIds = new Set(previousPersonIds)
+  const addedPersonIds = personIds.filter(personId => !previousIds.has(personId))
+  if (addedPersonIds.length !== 1) return
+
+  pendingAddedPersonId = addedPersonIds[0]
+  if (!flowStore) return
+
+  viewportBeforePersonAddition ||= flowStore.getViewport()
+  void flowStore.setViewport(viewportBeforePersonAddition, { duration: 0 })
+}, { flush: 'sync' })
+
 watch(() => props.selectedPersonId, async personId => {
   await nextTick()
   if (!personId) return
-  if (personId === newlyAddedSelectedPersonId) {
-    newlyAddedSelectedPersonId = undefined
+  if (personId === pendingAddedPersonId) {
+    pendingAddedPersonId = undefined
+    void focusNewlyAddedPerson(personId)
     return
   }
   void centerSelectedPerson()
