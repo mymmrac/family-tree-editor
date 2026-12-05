@@ -1406,6 +1406,7 @@ onBeforeUnmount(() => {
 .person-facts dd { min-width: 0; margin: 0; color: var(--color-text); font-size: var(--font-size-ui); overflow-wrap: anywhere; white-space: pre-wrap; }
 .relationship-group { margin-top: .75rem; }
 .relationship-group-title { margin: 0 0 .35rem; color: var(--color-text-muted); font-size: var(--font-size-caption); font-weight: var(--font-weight-medium); }
+.relationship-group .record-copy { border-radius: var(--radius-sm); }
 .tree-create label:has(:required)::before, .tree-create label:has(:required)::after, .editor-form label:has(:required)::before, .editor-form label:has(:required)::after { content: none; }
 .tree-create label:has(:required), .editor-form label:has(:required) { padding-left: 0; }
 .required-marker { color: var(--color-accent); font-weight: var(--font-weight-semibold); }
