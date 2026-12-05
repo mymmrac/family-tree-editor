@@ -103,7 +103,9 @@ const graph = computed(() => {
     props.layoutSeed,
     props.layout,
     props.branchRootId,
-    hoveredEdgeId.value || interactedEdgeId.value
+    props.layout === 'family-tree'
+      ? hoveredEdgeId.value || interactedEdgeId.value
+      : ''
   )
 
   const nextNodeIds = new Set(nextGraph.nodes.map(node => node.id))
