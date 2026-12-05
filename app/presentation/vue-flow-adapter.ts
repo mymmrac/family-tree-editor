@@ -928,13 +928,15 @@ function horizontalFamilyTreeRelationships(
     const routingWidth = gapWidth - 16
     if (routingWidth <= 0) continue
 
-    const laneWidth = routingWidth / (familiesInGap.length + 1)
-    const trunkWidth = Math.min(12, laneWidth * 0.6)
+    // Keep merge and split lanes near their cards while leaving room for the shared trunk.
+    const endpointRoutingWidth = Math.min(routingWidth, Math.max(24, routingWidth * 0.35))
+    const laneWidth = endpointRoutingWidth / (familiesInGap.length + 1)
     familiesInGap.forEach((family, index) => {
-      const laneCenterX = gapStart + 8 + laneWidth * (index + 1)
+      const mergeX = gapStart + 8 + laneWidth * (index + 1)
+      const splitX = family.childX - 8 - laneWidth * (familiesInGap.length - index)
       familyLaneByGroup.set(family, {
-        mergeX: laneCenterX - trunkWidth / 2,
-        splitX: laneCenterX + trunkWidth / 2
+        mergeX,
+        splitX
       })
     })
   }
@@ -951,6 +953,7 @@ function horizontalFamilyTreeRelationships(
       positions.get(parentId)!.y + (cardHeights.get(parentId) || nodeHeight) / 2)
     const parentRightX = parentPositions[0].x + nodeWidth
     const { mergeX, splitX } = familyLane
+    if (mergeX >= splitX) continue
 
     const children = family.childIds.map(childId => {
       const childPosition = positions.get(childId)!
