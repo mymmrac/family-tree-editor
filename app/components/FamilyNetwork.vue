@@ -2,8 +2,8 @@
 import { Background } from '@vue-flow/background'
 import { Controls } from '@vue-flow/controls'
 import { MiniMap } from '@vue-flow/minimap'
-import { BaseEdge, Handle, Position, VueFlow, type Connection, type Node, type NodeMouseEvent, type VueFlowStore, type XYPosition } from '@vue-flow/core'
-import { computed, nextTick, ref, watch } from 'vue'
+import { BaseEdge, Handle, Position, VueFlow, type Connection, type EdgeMouseEvent, type Node, type NodeMouseEvent, type VueFlowStore, type XYPosition } from '@vue-flow/core'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { Person, Relationship } from '../domain/family'
 import { familyTreeEdgePath } from '../presentation/family-tree-edge'
 import { toFamilyGraph } from '../presentation/vue-flow-adapter'
@@ -60,6 +60,17 @@ const graphFrame = ref<HTMLDivElement | null>(null)
 const contextMenuPosition = ref<[number, number] | null>(null)
 const contextMenuPersonId = ref<string>()
 const connectionStartPersonId = ref<string>()
+type FamilyInteraction = {
+  familyId: string
+  childId: string
+  sharedSegments: { start: XYPosition; end: XYPosition }[]
+  childBranches: { childId: string; segments: { start: XYPosition; end: XYPosition }[] }[]
+}
+type ActiveFamilyHighlight = { familyId: string; childId?: string; all: boolean }
+const hoveredFamilyHighlight = ref<ActiveFamilyHighlight | null>(null)
+const selectedFamilyHighlight = ref<ActiveFamilyHighlight | null>(null)
+const selectedFamilyEdgeId = ref<string>()
+const activeFamilyHighlight = computed(() => hoveredFamilyHighlight.value || selectedFamilyHighlight.value)
 const layoutVersion = ref(0)
 const edgeRouteVersion = ref(0)
 let flowStore: VueFlowStore | undefined
@@ -100,6 +111,17 @@ const graph = computed(() => {
     props.layout,
     props.branchRootId
   )
+  const activeFamily = activeFamilyHighlight.value
+  if (activeFamily) {
+    for (const edge of nextGraph.edges) {
+      const route = edge.data?.familyInteraction as FamilyInteraction | undefined
+      if (!route || route.familyId !== activeFamily.familyId ||
+        !activeFamily.all && route.childId !== activeFamily.childId) continue
+
+      edge.class = [edge.class, 'family-highlighted'].filter(Boolean).join(' ')
+      edge.zIndex = 2
+    }
+  }
 
   const nextNodeIds = new Set(nextGraph.nodes.map(node => node.id))
   for (const node of nextGraph.nodes) {
@@ -162,6 +184,7 @@ async function initializeViewport(): Promise<void> {
 
 function onFlowInit(store: VueFlowStore): void {
   flowStore = store
+  void nextTick().then(syncFamilyHighlightEdges)
   void initializeViewport()
 
   if (props.layout === 'vertical-family-tree') {
@@ -178,6 +201,7 @@ watch(() => props.selectedPersonId, async personId => {
   }
   void centerSelectedPerson()
 })
+watch(graph, syncFamilyHighlightEdges, { flush: 'post' })
 
 function rearrange(): void {
   layoutVersion.value++
@@ -185,14 +209,131 @@ function rearrange(): void {
 }
 
 function selectNode(event: { node: { id: string } }): void {
+  clearFamilySelection()
   closeContextMenu()
   emit('selectPerson', event.node.id)
 }
 
 function deselectNode(): void {
+  clearFamilySelection()
   closeContextMenu()
   emit('selectPerson', '')
 }
+
+function clearFamilySelection(): void {
+  const selectedEdgeId = selectedFamilyEdgeId.value
+  const selectedEdge = selectedEdgeId ? flowStore?.findEdge(selectedEdgeId) : undefined
+  if (selectedEdge?.selected) flowStore?.removeSelectedEdges([selectedEdge])
+
+  selectedFamilyEdgeId.value = undefined
+  selectedFamilyHighlight.value = null
+}
+
+function clearFamilyHighlightsOutsideGraph(event: PointerEvent): void {
+  if (event.target instanceof Element && event.target.closest('.vue-flow__edge')) return
+
+  hoveredFamilyHighlight.value = null
+  clearFamilySelection()
+}
+
+function clearFamilyHighlightOutsideEdges(event: PointerEvent): void {
+  if (event.target instanceof Element && event.target.closest('.vue-flow__edge')) return
+
+  hoveredFamilyHighlight.value = null
+  clearFamilySelection()
+}
+
+function syncFamilyHighlightEdges(): void {
+  if (!flowStore) return
+
+  const highlightedEdgeIds = new Set(graph.value.edges
+    .filter(edge => edge.class?.split(/\s+/).includes('family-highlighted'))
+    .map(edge => edge.id))
+  for (const graphEdge of graph.value.edges) {
+    const edge = flowStore.findEdge(graphEdge.id)
+    if (!edge) continue
+
+    const classes = (edge.class || '').split(/\s+/).filter(className => className && className !== 'family-highlighted')
+    if (highlightedEdgeIds.has(edge.id)) classes.push('family-highlighted')
+    edge.class = classes.join(' ') || undefined
+    edge.zIndex = highlightedEdgeIds.has(edge.id) ? 2 : undefined
+  }
+}
+
+function distanceToSegment(point: XYPosition, segment: { start: XYPosition; end: XYPosition }): number {
+  const deltaX = segment.end.x - segment.start.x
+  const deltaY = segment.end.y - segment.start.y
+  const lengthSquared = deltaX * deltaX + deltaY * deltaY
+  const ratio = lengthSquared === 0 ? 0 : Math.max(0, Math.min(1,
+    ((point.x - segment.start.x) * deltaX + (point.y - segment.start.y) * deltaY) / lengthSquared))
+  const nearestX = segment.start.x + ratio * deltaX
+  const nearestY = segment.start.y + ratio * deltaY
+  return Math.hypot(point.x - nearestX, point.y - nearestY)
+}
+
+function familyHighlightAtEvent(event: EdgeMouseEvent): ActiveFamilyHighlight | null {
+  const route = event.edge.data?.familyInteraction as FamilyInteraction | undefined
+  if (!route) return null
+
+  const pointer = 'clientX' in event.event
+    ? { x: event.event.clientX, y: event.event.clientY }
+    : event.event.changedTouches[0]
+      ? { x: event.event.changedTouches[0].clientX, y: event.event.changedTouches[0].clientY }
+      : undefined
+  const flow = graphFrame.value?.querySelector('.vue-flow')
+  const bounds = flow?.getBoundingClientRect()
+  const zoom = flowStore?.getViewport().zoom || 1
+  if (!pointer || !bounds || !flowStore) return { familyId: route.familyId, childId: route.childId, all: false }
+
+  const point = flowStore.project({ x: pointer.x - bounds.left, y: pointer.y - bounds.top })
+  const tolerance = 8 / zoom
+  if (route.sharedSegments.some(segment => distanceToSegment(point, segment) <= tolerance)) {
+    return { familyId: route.familyId, all: true }
+  }
+
+  const branchHits = route.childBranches.filter(branch =>
+    branch.segments.some(segment => distanceToSegment(point, segment) <= tolerance))
+  if (branchHits.length > 1) return { familyId: route.familyId, all: true }
+  if (branchHits.length === 1) return { familyId: route.familyId, childId: branchHits[0].childId, all: false }
+
+  return { familyId: route.familyId, childId: route.childId, all: false }
+}
+
+function hoverFamilyEdge(event: EdgeMouseEvent): void {
+  hoveredFamilyHighlight.value = familyHighlightAtEvent(event)
+}
+
+function clearFamilyEdgeHover(): void {
+  hoveredFamilyHighlight.value = null
+}
+
+function selectFamilyEdge(event: EdgeMouseEvent): void {
+  const nextHighlight = familyHighlightAtEvent(event)
+  if (!nextHighlight) {
+    clearFamilySelection()
+    return
+  }
+
+  const currentHighlight = selectedFamilyHighlight.value
+  if (currentHighlight?.familyId === nextHighlight.familyId && currentHighlight.all === nextHighlight.all &&
+    currentHighlight.childId === nextHighlight.childId) {
+    clearFamilySelection()
+    flowStore?.removeSelectedEdges([event.edge])
+    return
+  }
+
+  selectedFamilyHighlight.value = nextHighlight
+  selectedFamilyEdgeId.value = event.edge.id
+}
+
+onMounted(() => {
+  document.addEventListener('pointerdown', clearFamilyHighlightsOutsideGraph, true)
+  document.addEventListener('pointermove', clearFamilyHighlightOutsideEdges, true)
+})
+onBeforeUnmount(() => {
+  document.removeEventListener('pointerdown', clearFamilyHighlightsOutsideGraph, true)
+  document.removeEventListener('pointermove', clearFamilyHighlightOutsideEdges, true)
+})
 
 function updateFilter(type: string, event: Event): void {
   emit('toggleRelationshipType', type, (event.target as HTMLInputElement).checked)
@@ -370,7 +511,7 @@ function verticalFamilyTreePath(edge: {
 </script>
 
 <template>
-  <div ref="graphFrame" class="graph-frame" @keydown.esc="closeContextMenu">
+  <div ref="graphFrame" class="graph-frame" @keydown.esc="closeContextMenu" @pointerleave="clearFamilyEdgeHover">
     <nav v-if="layout === 'vertical-family-tree' && branchPath.length > 1" class="branch-navigation" :aria-label="branchNavigationLabel">
       <template v-for="(personId, index) in branchPath" :key="personId">
         <button v-if="index < branchPath.length - 1" type="button" @click="emit('navigateBranch', personId)">{{ personLabels[personId] || personId }}</button>
@@ -410,6 +551,9 @@ function verticalFamilyTreePath(edge: {
       @node-drag-stop="saveNodePosition"
       @node-click="selectNode"
       @node-context-menu="openNodeContextMenu"
+      @edge-click="selectFamilyEdge"
+      @edge-mouse-enter="hoverFamilyEdge"
+      @edge-mouse-leave="clearFamilyEdgeHover"
       @pane-click="deselectNode"
       @pane-context-menu="openContextMenu"
     >
@@ -526,6 +670,8 @@ function verticalFamilyTreePath(edge: {
 :deep(.vue-flow__node:not(.selected) .vue-flow__handle) { opacity: 0; pointer-events: none; }
 :deep(.vue-flow__node:not(.selected):hover .vue-flow__handle), :deep(.vue-flow__node.selected .vue-flow__handle) { opacity: 1; pointer-events: auto; }
 :deep(.vue-flow__edge-path) { transition: stroke-width var(--transition-fast); }
+:deep(.vue-flow__edges:has(.vue-flow__edge:hover)), :deep(.vue-flow__edges:has(.vue-flow__edge.selected)), :deep(.vue-flow__edges:has(.vue-flow__edge:focus-visible)) { z-index: 3 !important; }
+:deep(.vue-flow__edge.family-highlighted .vue-flow__edge-path) { stroke: var(--color-accent) !important; stroke-width: 3; }
 :deep(.vue-flow__connection-path) { stroke-width: 2; }
 :deep(.vue-flow__edge:hover .vue-flow__edge-path), :deep(.vue-flow__edge.selected .vue-flow__edge-path), :deep(.vue-flow__edge:focus-visible .vue-flow__edge-path) { stroke-width: 3; }
 :deep(.vue-flow__edge-text), :deep(.vue-flow__edge-textbg) { opacity: 0; transition: opacity var(--transition-fast); }
