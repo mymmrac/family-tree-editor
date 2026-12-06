@@ -4,7 +4,7 @@ import { Controls } from '@vue-flow/controls'
 import { MiniMap } from '@vue-flow/minimap'
 import { BaseEdge, Handle, Position, VueFlow, type Connection, type Node, type NodeMouseEvent, type VueFlowStore, type XYPosition } from '@vue-flow/core'
 import { computed, nextTick, ref, watch } from 'vue'
-import { ChevronDown, ChevronRight, ChevronUp } from '@lucide/vue'
+import { ChevronDown, ChevronRight, ChevronUp, Funnel } from '@lucide/vue'
 import type { Person, Relationship } from '../domain/family'
 import { familyTreeEdgePath } from '../presentation/family-tree-edge'
 import { toFamilyGraph } from '../presentation/vue-flow-adapter'
@@ -274,6 +274,8 @@ function deselectNode(): void {
 }
 
 // Filters collapse to the enabled relationship types; expanding reveals every type.
+// On phones the whole panel collapses behind a pill toggle; desktop keeps it pinned open.
+const filtersOpen = ref(false)
 const showAllFilters = ref(false)
 const displayedRelationshipTypes = computed(() => showAllFilters.value
   ? props.relationshipTypes
@@ -465,7 +467,10 @@ function verticalFamilyTreePath(edge: {
         <span v-if="index < branchPath.length - 1" class="branch-separator" aria-hidden="true"><AppIcon :icon="ChevronRight" :size="14" /></span>
       </template>
     </nav>
-    <div class="relationship-filters">
+    <button type="button" class="filters-toggle" :aria-expanded="filtersOpen" @click="filtersOpen = !filtersOpen">
+      <AppIcon :icon="Funnel" :size="14" />{{ filtersLabel }}
+    </button>
+    <div class="relationship-filters" :class="{ open: filtersOpen }">
       <span>{{ filtersLabel }}</span>
       <label v-for="type in displayedRelationshipTypes" :key="type">
         <input type="checkbox" :checked="!hiddenRelationshipTypes.includes(type)" @change="updateFilter(type, $event)">
@@ -649,6 +654,7 @@ function verticalFamilyTreePath(edge: {
 .graph-context-menu button:disabled { color: var(--color-text-dim); cursor: not-allowed; }
 .graph-context-menu button:disabled:hover { background: transparent; }
 .context-menu-divider { height: 1px; margin: .25rem .35rem; background: var(--color-border); }
+.filters-toggle { display: none; }
 .graph-hint { position: absolute; z-index: 3; top: 1rem; left: 50%; max-width: min(360px, calc(100% - 230px)); margin: 0; padding: .55rem .85rem; transform: translateX(-50%); border: 1px solid var(--color-border); border-radius: var(--radius-pill); background: var(--color-surface); color: var(--color-text-muted); font-size: var(--font-size-caption); text-align: center; pointer-events: none; }
-@media (max-width: 700px) { .graph-frame { min-height: 420px; }.relationship-filters { top: 8px; left: 8px; max-width: 160px; max-height: 45%; }.graph-hint { top: 8px; right: 8px; left: auto; max-width: calc(100% - 180px); transform: none; }:deep(.vue-flow__minimap) { display: none; } }
+@media (max-width: 700px) { .graph-frame { min-height: 420px; }.filters-toggle { position: absolute; z-index: 4; top: 10px; left: 12px; display: flex; align-items: center; gap: .4rem; height: 38px; padding: 0 .9rem; border: 1px solid var(--color-border); border-radius: var(--radius-pill); background: var(--color-surface); color: var(--color-text); font-size: var(--font-size-caption); }.relationship-filters { display: none; top: 56px; left: 12px; max-width: min(260px, calc(100% - 24px)); max-height: 62%; }.relationship-filters.open { display: flex; }.branch-navigation { max-width: calc(100% - 24px); }.graph-hint { top: 10px; right: 12px; left: auto; max-width: calc(100% - 210px); transform: none; }:deep(.vue-flow__minimap) { display: none; } }
 </style>

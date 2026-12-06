@@ -12,7 +12,7 @@ import { buildTimelineEntries, type TimelineEntry } from '../presentation/timeli
 import { sortRelationshipTypesByFrequency } from '../presentation/relationship-type-order'
 import { peopleWithinRelationshipHops, retainUnchangedGraphPeople } from '../presentation/vue-flow-adapter'
 import { selectVerticalFamilyTreeBranch } from '../presentation/vertical-family-tree'
-import { ArrowLeftRight, ChevronLeft, ChevronRight, CircleAlert, Copy, Download, Image as ImageIcon, ImagePlus, Info, LogOut, Pencil, Plus, Settings, Share2, Star, Trash2, Upload, X } from '@lucide/vue'
+import { ArrowLeftRight, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, CircleAlert, Copy, Download, Ellipsis, Focus, Image as ImageIcon, ImagePlus, Info, LogOut, Pencil, Plus, Search, Settings, Share2, Star, Trash2, Upload, X } from '@lucide/vue'
 import {
   deleteCustomField,
   deleteEvent,
@@ -78,6 +78,14 @@ const photoViewerCloseButton = ref<HTMLButtonElement | null>(null)
 const photoTrigger = ref<HTMLButtonElement | null>(null)
 const isFileDragActive = ref(false)
 let fileDragDepth = 0
+
+// Mobile viewer shell: the people rail is a full-screen overlay, the details panel a
+// bottom sheet (peek/expanded), and all edit actions hide behind the FAB and menu.
+const peopleOpen = ref(false)
+const sheetExpanded = ref(false)
+const fabOpen = ref(false)
+const topMenuOpen = ref(false)
+const searchInput = ref<HTMLInputElement | null>(null)
 const restoreSummary = ref('')
 const pendingRestore = ref<Blob | null>(null)
 const shareBusy = ref(false)
@@ -976,6 +984,7 @@ async function confirmRestore(): Promise<void> {
 }
 
 async function selectVisualizerPerson(id: string): Promise<void> {
+  peopleOpen.value = false
   if (visualizer.value === 'vertical-family-tree' && id &&
     !selectVerticalFamilyTreeBranch(people.value, relationships.value, verticalBranchRootId.value).people.some(person => person.id === id)) {
     openVerticalFamilyBranch(id)
@@ -1008,6 +1017,24 @@ function navigateVerticalFamilyBranch(personId: string): void {
 
 function focusSelectedPerson(): void {
   focusedView.value = true
+}
+
+// Mobile viewer shell helpers. Everything hides/shows through CSS breakpoints, so
+// these only toggle state and are harmless on desktop where the elements are hidden.
+function toggleDetailsSheet(): void {
+  sheetExpanded.value = !sheetExpanded.value
+}
+
+function openPeopleOverlay(): void {
+  fabOpen.value = false
+  topMenuOpen.value = false
+  peopleOpen.value = true
+  void nextTick(() => searchInput.value?.focus())
+}
+
+function fabAction(action: () => void): void {
+  fabOpen.value = false
+  action()
 }
 
 function showAllPeople(): void {
@@ -1150,6 +1177,10 @@ function handleKeydown(event: KeyboardEvent): void {
   if (event.key === 'Escape') {
     if (panel.value) panel.value = null
     else if (showShareModal.value) showShareModal.value = false
+    else if (fabOpen.value) fabOpen.value = false
+    else if (topMenuOpen.value) topMenuOpen.value = false
+    else if (peopleOpen.value) peopleOpen.value = false
+    else if (sheetExpanded.value) sheetExpanded.value = false
   }
 
   const target = event.target
@@ -1165,6 +1196,7 @@ function handleKeydown(event: KeyboardEvent): void {
 
 watch(selectedPersonId, () => {
   if (lightboxPhotoId.value) lightboxPhotoId.value = ''
+  sheetExpanded.value = false
 })
 
 onMounted(async () => {
@@ -1201,16 +1233,34 @@ onBeforeUnmount(() => {
 <template>
   <main class="workspace">
     <header class="topbar">
-      <div class="brand"><img class="brand-mark" src="/tree-logo.svg" alt=""><strong>{{ t('app.title') }}</strong></div>
-      <div class="top-actions">
+      <div class="brand">
+        <img class="brand-mark" src="/tree-logo.svg" alt="">
+        <strong>{{ t('app.title') }}</strong>
+        <span class="topbar-tree-name">{{ activeTree?.name || sharedTreeName }}</span>
+      </div>
+      <div class="top-actions" :class="{ open: topMenuOpen }">
+        <div v-if="!sharedMode" class="topbar-tree-block">
+          <select v-model="activeTreeId" :aria-label="t('tree.choose')" @change="refresh">
+            <option v-for="tree in trees" :key="tree.id" :value="tree.id">{{ tree.name }}</option>
+          </select>
+          <div class="topbar-tree-actions">
+            <button type="button" @click="topMenuOpen = false; createAdditionalTree()"><AppIcon :icon="Plus" />{{ t('tree.add') }}</button>
+            <button type="button" @click="topMenuOpen = false; removeTree()"><AppIcon :icon="Trash2" />{{ t('tree.delete') }}</button>
+          </div>
+        </div>
         <label class="language-label"><span class="sr-only">{{ t('common.language') }}</span><select :value="locale" @change="setLocale(($event.target as HTMLSelectElement).value as 'en' | 'uk')">
           <option value="en">English</option><option value="uk">Українська</option>
         </select></label>
-        <label v-if="!sharedMode" class="file-action"><AppIcon :icon="Upload" />{{ t('actions.import') }}<input class="sr-only" type="file" accept=".zip,application/zip" @change="chooseBackup"></label>
-        <button v-if="!sharedMode" type="button" @click="downloadBackup"><AppIcon :icon="Download" />{{ t('actions.export') }}</button>
-        <button v-if="!sharedMode" type="button" @click="showShareModal = true"><AppIcon :icon="Settings" />{{ t('share.settings') }}</button>
-        <button v-if="!sharedMode" type="button" :disabled="!activeTreeId || shareBusy" @click="shareActiveTree"><AppIcon :icon="Share2" />{{ t('actions.share') }}</button>
-        <button v-if="sharedMode" type="button" @click="exitSharedMode"><AppIcon :icon="LogOut" />{{ t('share.exit') }}</button>
+        <label v-if="!sharedMode" class="file-action" @click="topMenuOpen = false"><AppIcon :icon="Upload" />{{ t('actions.import') }}<input class="sr-only" type="file" accept=".zip,application/zip" @change="chooseBackup"></label>
+        <button v-if="!sharedMode" type="button" @click="topMenuOpen = false; downloadBackup()"><AppIcon :icon="Download" />{{ t('actions.export') }}</button>
+        <button v-if="!sharedMode" type="button" @click="topMenuOpen = false; showShareModal = true"><AppIcon :icon="Settings" />{{ t('share.settings') }}</button>
+        <button v-if="!sharedMode" type="button" :disabled="!activeTreeId || shareBusy" @click="topMenuOpen = false; shareActiveTree()"><AppIcon :icon="Share2" />{{ t('actions.share') }}</button>
+        <button v-if="sharedMode" type="button" @click="topMenuOpen = false; exitSharedMode()"><AppIcon :icon="LogOut" />{{ t('share.exit') }}</button>
+        <div class="topbar-meta"><span>{{ storageText }}</span><span v-if="!sharedMode">{{ t('app.backupReminder') }}</span></div>
+      </div>
+      <div class="topbar-controls">
+        <button type="button" class="topbar-search" :aria-label="t('people.search')" @click="openPeopleOverlay"><AppIcon :icon="Search" /></button>
+        <button type="button" class="topbar-menu-btn" :aria-label="t('actions.menu')" :aria-expanded="topMenuOpen" @click="fabOpen = false; topMenuOpen = !topMenuOpen"><AppIcon :icon="topMenuOpen ? X : Ellipsis" /></button>
       </div>
     </header>
 
@@ -1244,9 +1294,9 @@ onBeforeUnmount(() => {
       </div>
 
       <div class="workspace-grid">
-        <aside class="people-rail" :aria-label="t('people.title')">
-          <label class="search-box"><span class="sr-only">{{ t('people.search') }}</span><input v-model="searchQuery" type="search" data-bwignore="true" data-lpignore="true" :placeholder="t('people.search')"></label>
-          <div class="rail-heading"><h2>{{ t('people.title') }}</h2><span>{{ visiblePeople.length }}</span></div>
+        <aside class="people-rail" :class="{ open: peopleOpen }" :aria-label="t('people.title')">
+          <label class="search-box"><span class="sr-only">{{ t('people.search') }}</span><input ref="searchInput" v-model="searchQuery" type="search" data-bwignore="true" data-lpignore="true" :placeholder="t('people.search')"></label>
+          <div class="rail-heading"><h2>{{ t('people.title') }}</h2><span>{{ visiblePeople.length }}</span><button type="button" class="rail-close" :aria-label="t('common.dismiss')" @click="peopleOpen = false"><AppIcon :icon="X" /></button></div>
           <p v-if="!people.length" class="muted">{{ t('people.empty') }}</p>
           <p v-else-if="!visiblePeople.length" class="muted">{{ t('visualizer.noResults') }}</p>
           <button v-for="person in visiblePeoplePage" :key="person.id" class="person-row" :class="{ selected: person.id === selectedPersonId }" @click="selectVisualizerPerson(person.id)">
@@ -1264,7 +1314,7 @@ onBeforeUnmount(() => {
               <button role="tab" :aria-selected="visualizer === 'network'" :class="{ active: visualizer === 'network' }" @click="selectVisualizer('network')">{{ t('visualizer.network') }}</button>
               <button role="tab" :aria-selected="visualizer === 'timeline'" :class="{ active: visualizer === 'timeline' }" @click="selectVisualizer('timeline')">{{ t('visualizer.timeline') }}</button>
             </div>
-            <button type="button" :disabled="(!selectedPersonId && !focusedView) || visualizer === 'timeline'" @click="visualizer === 'vertical-family-tree' ? openVerticalFamilyBranch(selectedPersonId) : focusedView ? showAllPeople() : focusSelectedPerson()">{{ visualizer === 'vertical-family-tree' ? t('visualizer.openBranch') : focusedView ? t('actions.showAll') : t('actions.center') }}</button>
+            <button type="button" :disabled="(!selectedPersonId && !focusedView) || visualizer === 'timeline'" :aria-label="visualizer === 'vertical-family-tree' ? t('visualizer.openBranch') : focusedView ? t('actions.showAll') : t('actions.center')" @click="visualizer === 'vertical-family-tree' ? openVerticalFamilyBranch(selectedPersonId) : focusedView ? showAllPeople() : focusSelectedPerson()"><span class="view-toggle-icon" aria-hidden="true"><AppIcon :icon="Focus" /></span><span class="view-toggle-label">{{ visualizer === 'vertical-family-tree' ? t('visualizer.openBranch') : focusedView ? t('actions.showAll') : t('actions.center') }}</span></button>
           </div>
 
           <FamilyNetwork
@@ -1327,10 +1377,25 @@ onBeforeUnmount(() => {
               </div>
             </article>
           </div>
+
+          <template v-if="!sharedMode">
+            <div v-if="fabOpen" class="fab-backdrop" aria-hidden="true" @click="fabOpen = false" />
+            <div class="fab-cluster" :class="{ 'sheet-up': sheetExpanded, 'no-sheet': !selectedPerson }">
+              <div v-if="fabOpen" class="fab-menu" role="menu" :aria-label="t('actions.add')">
+                <button type="button" role="menuitem" @click="fabAction(openPerson)"><AppIcon :icon="Plus" />{{ t('actions.addPerson') }}</button>
+                <button type="button" role="menuitem" :disabled="people.length < 2" @click="fabAction(openRelationship)"><AppIcon :icon="Plus" />{{ t('actions.addRelationship') }}</button>
+                <button type="button" role="menuitem" @click="fabAction(openEvent)"><AppIcon :icon="Plus" />{{ t('actions.addEvent') }}</button>
+                <button type="button" role="menuitem" @click="fabAction(openSource)"><AppIcon :icon="Plus" />{{ t('actions.addSource') }}</button>
+                <button type="button" role="menuitem" @click="fabAction(openField)"><AppIcon :icon="Plus" />{{ t('actions.addField') }}</button>
+              </div>
+              <button type="button" class="fab" :aria-label="t('actions.add')" :aria-expanded="fabOpen" @click="fabOpen = !fabOpen"><AppIcon :icon="fabOpen ? X : Plus" /></button>
+            </div>
+          </template>
         </section>
 
         <aside
           class="details-panel"
+          :class="{ 'no-selection': !selectedPerson, expanded: sheetExpanded }"
           :aria-label="t('people.title')"
           @dragenter.prevent="startSidebarFileDrag"
           @dragover.prevent="continueSidebarFileDrag"
@@ -1339,7 +1404,8 @@ onBeforeUnmount(() => {
         >
           <div v-if="isFileDragActive" class="file-drop-overlay" role="status">{{ t('media.dropToAdd') }}</div>
           <template v-if="selectedPerson">
-            <div class="detail-heading"><div><p class="eyebrow">{{ t('people.title') }}</p><h1>{{ displayName(selectedPerson) }}</h1></div><div v-if="!sharedMode" class="compact-actions"><button :aria-label="t('actions.edit')" @click="openPerson(selectedPerson)"><AppIcon :icon="Pencil" /></button><button :aria-label="t('actions.delete')" @click="deleteSelectedPerson"><AppIcon :icon="Trash2" /></button></div></div>
+            <div class="sheet-grab" aria-hidden="true" @click="toggleDetailsSheet"><span /></div>
+            <div class="detail-heading"><div><p class="eyebrow">{{ t('people.title') }}</p><h1>{{ displayName(selectedPerson) }}</h1></div><div class="detail-tools"><button type="button" class="sheet-toggle" :aria-label="t('actions.toggleDetails')" :aria-expanded="sheetExpanded" @click="toggleDetailsSheet"><AppIcon :icon="sheetExpanded ? ChevronDown : ChevronUp" /></button><div v-if="!sharedMode" class="compact-actions"><button :aria-label="t('actions.edit')" @click="openPerson(selectedPerson)"><AppIcon :icon="Pencil" /></button><button :aria-label="t('actions.delete')" @click="deleteSelectedPerson"><AppIcon :icon="Trash2" /></button></div></div></div>
             <p v-if="selectedPerson.deathPlace" class="detail-line"><strong>{{ t('people.deathPlace') }}:</strong> {{ selectedPerson.deathPlace }}</p>
             <dl class="person-facts">
               <div v-if="selectedPerson.middleName"><dt>{{ t('people.middleName') }}</dt><dd>{{ selectedPerson.middleName }}</dd></div>
@@ -1442,6 +1508,8 @@ onBeforeUnmount(() => {
 
       <footer class="statusbar"><span>{{ storageText }}</span><span class="backup-reminder">{{ sharedMode ? t('share.readOnly') : t('app.backupReminder') }}</span></footer>
     </template>
+
+    <div v-if="topMenuOpen" class="fab-backdrop" aria-hidden="true" @click="topMenuOpen = false" />
 
     <div v-if="panel" class="modal-backdrop" @click.self="panel = null">
       <section class="editor-modal" role="dialog" aria-modal="true" :aria-labelledby="`dialog-title-${panel}`">
@@ -1597,8 +1665,64 @@ onBeforeUnmount(() => {
 .shared-tree-name { display: flex; flex-direction: column; gap: .15rem; }
 .shared-tree-name strong { color: var(--color-text-bright); font-size: var(--font-size-ui); font-weight: var(--font-weight-medium); }
 
+/* Mobile viewer shell (FAB, bottom sheet, overlays) — phones only, hidden elsewhere */
+.topbar-tree-name, .topbar-controls, .topbar-tree-block, .topbar-meta { display: none; }
+.rail-close, .sheet-grab, .sheet-toggle, .view-toggle-icon { display: none; }
+.fab, .fab-cluster, .fab-backdrop, .fab-menu { display: none; }
+.detail-tools { display: flex; flex: none; align-items: center; gap: .4rem; }
+
 @media (max-width: 1100px) { .workspace-grid { grid-template-columns: 200px minmax(0, 1fr); }.details-panel { display: grid; grid-column: 1 / -1; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 1rem; border-top: 1px solid var(--color-border); border-left: 0; }.detail-heading { grid-column: 1 / -1; }.detail-section { align-self: start; }.statusbar { flex-wrap: wrap; } }
-@media (max-width: 700px) { .topbar { flex-wrap: wrap; padding: .65rem var(--gutter-mobile); }.top-actions { width: 100%; justify-content: flex-end; }.toolbar { align-items: flex-start; padding: .65rem var(--gutter-mobile); }.tree-controls { width: 100%; }.tree-controls select { flex: 1; max-width: none; }.action-group { width: 100%; gap: .4rem; }.action-group button { flex: 1 1 auto; }.workspace-grid { display: flex; min-height: 0; flex-direction: column; overflow: auto; }.people-rail { max-height: 240px; flex: 0 0 auto; border-right: 0; border-bottom: 1px solid var(--color-border); }.visualization { min-height: 0; flex: 0 0 auto; }.details-panel { display: block; flex: 0 0 auto; border-top: 1px solid var(--color-border); border-left: 0; overflow: visible; }.graph-frame { min-height: 420px; flex: 0 0 auto; }.timeline-view { padding: 1rem var(--gutter-mobile); }.timeline-event { grid-template-columns: 76px 14px minmax(0, 1fr); gap: .55rem; }.form-grid { grid-template-columns: 1fr; }.backup-reminder { width: 100%; margin-left: 0; } }
+@media (max-width: 700px) {
+  .workspace { --sheet-peek: 76px; }
+  .topbar { gap: .4rem; padding-inline: .65rem; }
+  .brand { flex: 1; min-width: 0; }
+  .brand strong { display: none; }
+  .topbar-tree-name { display: block; overflow: hidden; color: var(--color-text-bright); font-size: var(--font-size-ui); font-weight: var(--font-weight-medium); text-overflow: ellipsis; white-space: nowrap; }
+  .topbar-controls { display: flex; flex: none; align-items: center; gap: .1rem; }
+  .topbar-search, .topbar-menu-btn { display: inline-flex; width: 40px; min-width: 40px; height: 40px; min-height: 40px; align-items: center; justify-content: center; padding: 0; border-radius: var(--radius-pill); color: var(--color-text); }
+  .top-actions { position: fixed; z-index: 39; top: calc(var(--header-height) + 6px); right: .65rem; display: none; flex-direction: column; align-items: stretch; gap: .5rem; width: min(300px, calc(100vw - 1.3rem)); max-height: calc(100dvh - var(--header-height) - 18px); overflow: auto; padding: .7rem; border: 1px solid var(--color-border-strong); border-radius: var(--radius-lg); background: var(--color-surface); box-shadow: 0 12px 32px oklab(0 0 0 / .5); }
+  .top-actions.open { display: flex; }
+  .topbar-tree-block { display: flex; flex-direction: column; gap: .5rem; padding-bottom: .6rem; border-bottom: 1px solid var(--color-border); }
+  .topbar-tree-actions { display: flex; gap: .5rem; }
+  .topbar-tree-actions button { flex: 1; }
+  .topbar-tree-block select, .language-label select { width: 100%; }
+  .topbar-meta { display: flex; flex-direction: column; gap: .2rem; color: var(--color-text-muted); font-size: var(--font-size-caption); }
+  .toolbar { display: none; }
+  .workspace-grid { display: flex; flex-direction: column; overflow: visible; }
+  .people-rail { position: fixed; z-index: 39; inset: 0; display: none; overflow: auto; padding: 1rem; padding-top: calc(var(--header-height) + .75rem); border: 0; background: var(--color-bg); }
+  .people-rail.open { display: block; }
+  .rail-heading { position: sticky; top: 0; z-index: 1; background: var(--color-bg); }
+  .rail-close { display: inline-flex; width: 34px; min-width: 34px; height: 34px; min-height: 34px; flex: none; align-items: center; justify-content: center; padding: 0; border-radius: 50%; }
+  .visualization { position: relative; flex: 1; min-height: 0; }
+  .visualization-header { gap: .5rem; padding: .45rem .6rem; }
+  .visualization-header > button { display: inline-flex; align-items: center; justify-content: center; min-width: 40px; min-height: 36px; padding: 0 .5rem; }
+  .view-tabs { flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+  .view-tabs button { flex: none; padding: .3rem .5rem; font-size: var(--font-size-caption); white-space: nowrap; }
+  .view-toggle-icon { display: inline-flex; }
+  .view-toggle-label { display: none; }
+  .timeline-view { flex: 1; min-height: 0; padding: 1rem var(--gutter-mobile); }
+  .timeline-event { grid-template-columns: 76px 14px minmax(0, 1fr); gap: .55rem; }
+  .details-panel { position: fixed; z-index: 38; right: 0; bottom: 0; left: 0; display: block; max-height: var(--sheet-peek); overflow: hidden; padding-top: .2rem; padding-bottom: max(.8rem, env(safe-area-inset-bottom)); border-top: 1px solid var(--color-border-strong); border-left: 0; border-radius: var(--radius-lg) var(--radius-lg) 0 0; transition: max-height .25s ease; }
+  .details-panel.expanded { max-height: min(72dvh, 640px); overflow: auto; }
+  .details-panel.no-selection { display: none; }
+  .detail-heading h1 { font-size: var(--font-size-subtitle); }
+  .sheet-grab { display: grid; padding: 2px 0 8px; cursor: pointer; place-items: center; }
+  .sheet-grab span { width: 36px; height: 4px; border-radius: var(--radius-pill); background: var(--color-border-strong); }
+  .sheet-toggle { display: inline-flex; width: 34px; min-width: 34px; height: 34px; min-height: 34px; align-items: center; justify-content: center; padding: 0; border-radius: 50%; }
+  .fab-cluster { position: absolute; right: 14px; bottom: calc(var(--sheet-peek) + 14px); z-index: 38; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
+  .fab-cluster.no-sheet { bottom: 14px; }
+  .fab-cluster.sheet-up { display: none; }
+  .fab { display: grid; place-items: center; width: 52px; min-width: 52px; height: 52px; min-height: 52px; padding: 0; border: 1px solid var(--color-accent-glow-25); border-radius: var(--radius-pill); background: var(--color-accent-surface); color: var(--color-accent-bright); box-shadow: var(--color-inset-highlight) 1px 1px 0 0 inset; }
+  .fab:active { transform: scale(var(--scale-active)); }
+  .fab-backdrop { position: fixed; z-index: 37; inset: 0; background: oklab(0 0 0 / .4); }
+  .fab-menu { display: flex; min-width: 220px; flex-direction: column; gap: .15rem; padding: .35rem; border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); background: var(--color-surface-elevated); box-shadow: 0 12px 32px oklab(0 0 0 / .5); }
+  .fab-menu button { display: flex; min-height: 44px; align-items: center; justify-content: flex-start; gap: .55rem; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--color-text); font-size: var(--font-size-ui); text-align: left; }
+  .fab-menu button:hover { background: var(--color-hover-surface); }
+  .fab-menu button:disabled { color: var(--color-text-dim); cursor: not-allowed; }
+  .statusbar { display: none; }
+  .toast-stack { right: .75rem; bottom: calc(var(--sheet-peek) + .75rem); }
+  .form-grid { grid-template-columns: 1fr; }
+}
 .person-facts { display: grid; gap: .45rem; margin: .75rem 0; }
 .person-facts > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); gap: .65rem; }
 .person-facts dt { color: var(--color-text-muted); font-size: var(--font-size-caption); }
