@@ -66,7 +66,7 @@ const personAdditionToken = ref(0)
 const nodePositions = ref<Record<string, XYPosition>>({})
 const showIsolatedPeople = ref(true)
 const focusedView = ref(false)
-const visualizer = ref<'network' | 'family-tree' | 'vertical-family-tree' | 'timeline'>('network')
+const visualizer = ref<'network' | 'family-tree' | 'vertical-family-tree' | 'timeline'>('family-tree')
 const panel = ref<'person' | 'relationship' | 'event' | 'source' | 'field' | null>(null)
 const pendingRelatedPerson = ref<{ relationshipType: 'parent' | 'child' | 'spouse'; personId: string } | null>(null)
 const errorMessage = ref('')
@@ -362,7 +362,7 @@ async function refresh(): Promise<void> {
   visualizer.value = savedVisualizer === 'timeline' || savedVisualizer === 'network' ||
     savedVisualizer === 'family-tree' || savedVisualizer === 'vertical-family-tree'
     ? savedVisualizer
-    : 'network'
+    : 'family-tree'
   const relationshipFiltersCustomizedSaved = preference?.data?.relationshipFiltersCustomized === true
   relationshipFiltersCustomized.value = relationshipFiltersCustomizedSaved
   const savedHiddenTypes = preference?.data?.hiddenRelationshipTypes
@@ -372,7 +372,7 @@ async function refresh(): Promise<void> {
   const savedFocusHops = preference?.data?.focusHops
   focusHops.value = typeof savedFocusHops === 'number' && Number.isFinite(savedFocusHops)
     ? Math.max(1, Math.min(5, Math.floor(savedFocusHops)))
-    : 1
+    : 2
   const savedLayoutSeed = preference?.data?.layoutSeed
   layoutSeed.value = typeof savedLayoutSeed === 'number' && Number.isSafeInteger(savedLayoutSeed) && savedLayoutSeed >= 0
     ? savedLayoutSeed
@@ -921,7 +921,7 @@ async function openSharedLink(): Promise<void> {
     focusHops.value = 1
     layoutSeed.value = 0
     nodePositions.value = {}
-    visualizer.value = 'network'
+    visualizer.value = 'family-tree'
     await refreshMediaUrls()
     await updateStorageEstimate()
     notice.value = t('share.readOnlyNotice', { name: sharedTreeName.value || t('common.unnamedPerson') })
@@ -1259,9 +1259,9 @@ onBeforeUnmount(() => {
         <section class="visualization" :aria-label="t('visualizer.title')">
           <div class="visualization-header">
             <div class="view-tabs" role="tablist" :aria-label="t('visualizer.title')">
-              <button role="tab" :aria-selected="visualizer === 'network'" :class="{ active: visualizer === 'network' }" @click="selectVisualizer('network')">{{ t('visualizer.network') }}</button>
               <button role="tab" :aria-selected="visualizer === 'family-tree'" :class="{ active: visualizer === 'family-tree' }" @click="selectVisualizer('family-tree')">{{ t('visualizer.familyTree') }}</button>
               <button role="tab" :aria-selected="visualizer === 'vertical-family-tree'" :class="{ active: visualizer === 'vertical-family-tree' }" @click="selectVisualizer('vertical-family-tree')">{{ t('visualizer.verticalFamilyTree') }}</button>
+              <button role="tab" :aria-selected="visualizer === 'network'" :class="{ active: visualizer === 'network' }" @click="selectVisualizer('network')">{{ t('visualizer.network') }}</button>
               <button role="tab" :aria-selected="visualizer === 'timeline'" :class="{ active: visualizer === 'timeline' }" @click="selectVisualizer('timeline')">{{ t('visualizer.timeline') }}</button>
             </div>
             <button type="button" :disabled="(!selectedPersonId && !focusedView) || visualizer === 'timeline'" @click="visualizer === 'vertical-family-tree' ? openVerticalFamilyBranch(selectedPersonId) : focusedView ? showAllPeople() : focusSelectedPerson()">{{ visualizer === 'vertical-family-tree' ? t('visualizer.openBranch') : focusedView ? t('actions.showAll') : t('actions.center') }}</button>
