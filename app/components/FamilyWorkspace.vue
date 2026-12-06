@@ -1311,10 +1311,10 @@ onBeforeUnmount(() => {
             @update-node-positions="updateNodePositions"
             @update-show-isolated-people="updateShowIsolatedPeople"
             @rearrange="rearrangeGraph"
-            @add-person="sharedMode ? undefined : openPerson()"
-            @add-related-person="sharedMode ? undefined : openRelatedPerson"
-            @add-relationship="sharedMode ? undefined : openRelationship(undefined, $event)"
-            @create-relationship="sharedMode ? undefined : openRelationshipFromConnection"
+            @add-person="openPerson()"
+            @add-related-person="openRelatedPerson"
+            @add-relationship="openRelationship(undefined, $event)"
+            @create-relationship="openRelationshipFromConnection"
           />
           <div v-else class="timeline-view">
             <p v-if="!timelineEvents.length" class="muted">{{ t('visualizer.noEvents') }}</p>
