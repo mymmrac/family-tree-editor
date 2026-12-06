@@ -127,6 +127,8 @@ button { min-height: 36px; padding: 7px 14px; border: 1px solid var(--color-bord
 button:hover { border-color: var(--color-border-hover); background: var(--color-hover-surface); }
 button:active { transform: scale(var(--scale-active)); }
 button:disabled { opacity: .5; cursor: not-allowed; }
+button:has(> svg) { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; }
+button > svg, .toast > svg { flex: none; }
 input:not([type="checkbox"]):not([type="radio"]), select, textarea { min-height: 40px; padding: 8px 12px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-text); }
 textarea { resize: vertical; }
 input::placeholder, textarea::placeholder { color: var(--color-text-muted); opacity: 1; }

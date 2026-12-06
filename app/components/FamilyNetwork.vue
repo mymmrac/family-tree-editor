@@ -4,6 +4,7 @@ import { Controls } from '@vue-flow/controls'
 import { MiniMap } from '@vue-flow/minimap'
 import { BaseEdge, Handle, Position, VueFlow, type Connection, type Node, type NodeMouseEvent, type VueFlowStore, type XYPosition } from '@vue-flow/core'
 import { computed, nextTick, ref, watch } from 'vue'
+import { ChevronRight } from '@lucide/vue'
 import type { Person, Relationship } from '../domain/family'
 import { familyTreeEdgePath } from '../presentation/family-tree-edge'
 import { toFamilyGraph } from '../presentation/vue-flow-adapter'
@@ -453,7 +454,7 @@ function verticalFamilyTreePath(edge: {
       <template v-for="(personId, index) in branchPath" :key="personId">
         <button v-if="index < branchPath.length - 1" type="button" @click="emit('navigateBranch', personId)">{{ personLabels[personId] || personId }}</button>
         <span v-else>{{ personLabels[personId] || personId }}</span>
-        <span v-if="index < branchPath.length - 1" class="branch-separator" aria-hidden="true">›</span>
+        <span v-if="index < branchPath.length - 1" class="branch-separator" aria-hidden="true"><AppIcon :icon="ChevronRight" :size="14" /></span>
       </template>
     </nav>
     <div class="relationship-filters">
@@ -579,7 +580,7 @@ function verticalFamilyTreePath(edge: {
 .branch-navigation { position: absolute; z-index: 5; top: 12px; left: 50%; display: flex; align-items: center; gap: .45rem; max-width: calc(100% - 360px); padding: .45rem .7rem; transform: translateX(-50%); overflow: auto; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-text-muted); font-size: var(--font-size-caption); white-space: nowrap; }
 .branch-navigation button { min-height: 24px; padding: 0; border: 0; background: transparent; color: var(--color-accent); }
 .branch-navigation button:hover { text-decoration: underline; }
-.branch-separator { color: var(--color-text-dim); }
+.branch-separator { display: inline-flex; align-items: center; color: var(--color-text-dim); }
 :deep(.vue-flow) { background: var(--color-bg); }
 :deep(.vue-flow__node) { display: flex; min-width: 140px; max-width: 220px; align-items: center; gap: .55rem; padding: .65rem .75rem; border: 1px solid var(--color-border-strong); border-radius: var(--radius-lg); background: var(--color-surface); color: var(--color-text); text-align: left; white-space: pre-line; box-shadow: var(--color-inset-highlight) 1px 1px 0 0 inset; transition: transform .45s ease, border-color var(--transition-fast), background var(--transition-fast); }
 :deep(.vue-flow__node.new-node) { transition: border-color var(--transition-fast), background var(--transition-fast); }

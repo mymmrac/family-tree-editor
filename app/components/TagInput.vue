@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { X } from '@lucide/vue'
 
 const props = defineProps<{
   modelValue: string[]
@@ -41,7 +42,7 @@ function removeTag(tagToRemove: string): void {
   <div class="tag-input">
     <span v-for="tag in tags" :key="tag" class="tag">
       {{ tag }}
-      <button type="button" :aria-label="removeLabel(tag)" @click="removeTag(tag)">×</button>
+      <button type="button" :aria-label="removeLabel(tag)" @click="removeTag(tag)"><AppIcon :icon="X" :size="12" /></button>
     </span>
     <input v-model="draft" list="person-tag-autocomplete" data-bwignore="true" data-lpignore="true" :placeholder="placeholder" @keydown="handleKeydown" @blur="addTags">
     <datalist id="person-tag-autocomplete">
@@ -53,7 +54,7 @@ function removeTag(tagToRemove: string): void {
 <style scoped>
 .tag-input { display: flex; min-height: 42px; flex-wrap: wrap; align-items: center; gap: .35rem; padding: .35rem; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); }
 .tag { display: inline-flex; min-height: 28px; align-items: center; gap: .3rem; padding: .15rem .5rem; border: 1px solid var(--color-border-glass); border-radius: var(--radius-pill); background: var(--color-glass-fill); color: var(--color-text); font-size: var(--font-size-caption); }
-.tag button { min-width: 20px; min-height: 20px; padding: 0; border: 0; background: transparent; color: var(--color-text-muted); line-height: 1; }
+.tag button { display: grid; width: 20px; min-width: 20px; height: 20px; min-height: 20px; place-items: center; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--color-text-muted); line-height: 1; }
 .tag button:hover { background: transparent; color: var(--color-text-bright); }
 .tag-input input { min-width: 10rem; min-height: 30px; flex: 1; padding: .25rem .4rem; border: 0; border-radius: var(--radius-sm); background: transparent; }
 .tag-input input:focus { outline: 0; }
