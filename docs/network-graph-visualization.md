@@ -62,7 +62,7 @@ Support:
 - Selecting a person as the graph focus.
 - Showing direct connections.
 - Expanding the graph by a configurable number of relationship hops.
-- Filtering by relationship type.
+- Filtering by relationship type. Filters start with only biological parent and spouse edges enabled; the user's choices are remembered per tree, and a show more/less control collapses the filter list to the enabled types.
 - Showing or hiding isolated people.
 
 A hop means traversing one edge. It does not necessarily represent one generation.

@@ -19,6 +19,11 @@ export const relationshipTypes = [
   'custom'
 ] as const
 
+// Graph filters start minimal: only these relationship types are drawn until
+// the user enables more through the visualization filters.
+export const defaultHiddenRelationshipTypes: string[] = relationshipTypes
+  .filter(type => type !== 'biological_parent' && type !== 'spouse')
+
 export const genderValues = ['female', 'male', 'other'] as const
 
 const structuredDateSchema = z.strictObject({

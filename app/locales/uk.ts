@@ -241,6 +241,8 @@ export default {
         openBranch: "Відкрити гілку",
         timeline: "Хронологія подій",
         filters: "Фільтри зв’язків",
+        showMoreFilters: "Більше фільтрів",
+        showLessFilters: "Менше фільтрів",
         noEvents: "Додайте події або дати осіб і зв’язків, щоб побачити хронологію.",
         relationshipBegan: "Початок зв’язку: {relationship}",
         relationshipEnded: "Завершення зв’язку: {relationship}",

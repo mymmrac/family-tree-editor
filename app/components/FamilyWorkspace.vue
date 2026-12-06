@@ -2,7 +2,7 @@
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import type { XYPosition } from '@vue-flow/core'
 import type { CustomFieldDefinition, FamilyEvent, FamilyTree, GenealogicalDate, Media, Person, Relationship, Source } from '../domain/family'
-import { genderValues, relationshipTypes } from '../domain/family'
+import { defaultHiddenRelationshipTypes, genderValues, relationshipTypes } from '../domain/family'
 import TagInput from './TagInput.vue'
 import { autocompleteValues } from '../presentation/autocomplete'
 import { dateFromDraft, dateToDraft, formatGenealogicalDate } from '../presentation/genealogical-dates'
@@ -59,6 +59,7 @@ const verticalBranchHistory = ref<string[]>([])
 const searchQuery = ref('')
 const peopleDisplayLimit = ref(200)
 const hiddenRelationshipTypes = ref<string[]>([])
+const relationshipFiltersCustomized = ref(false)
 const focusHops = ref(1)
 const layoutSeed = ref(0)
 const personAdditionToken = ref(0)
@@ -362,10 +363,12 @@ async function refresh(): Promise<void> {
     savedVisualizer === 'family-tree' || savedVisualizer === 'vertical-family-tree'
     ? savedVisualizer
     : 'network'
+  const relationshipFiltersCustomizedSaved = preference?.data?.relationshipFiltersCustomized === true
+  relationshipFiltersCustomized.value = relationshipFiltersCustomizedSaved
   const savedHiddenTypes = preference?.data?.hiddenRelationshipTypes
-  hiddenRelationshipTypes.value = Array.isArray(savedHiddenTypes)
+  hiddenRelationshipTypes.value = relationshipFiltersCustomizedSaved && Array.isArray(savedHiddenTypes)
     ? savedHiddenTypes.filter((type): type is string => typeof type === 'string')
-    : []
+    : [...defaultHiddenRelationshipTypes]
   const savedFocusHops = preference?.data?.focusHops
   focusHops.value = typeof savedFocusHops === 'number' && Number.isFinite(savedFocusHops)
     ? Math.max(1, Math.min(5, Math.floor(savedFocusHops)))
@@ -913,7 +916,8 @@ async function openSharedLink(): Promise<void> {
     verticalBranchRootId.value = selectedPersonId.value
     verticalBranchHistory.value = []
     showIsolatedPeople.value = true
-    hiddenRelationshipTypes.value = []
+    hiddenRelationshipTypes.value = [...defaultHiddenRelationshipTypes]
+    relationshipFiltersCustomized.value = false
     focusHops.value = 1
     layoutSeed.value = 0
     nodePositions.value = {}
@@ -1011,6 +1015,7 @@ function showAllPeople(): void {
 }
 
 function toggleRelationshipType(type: string, checked: boolean): void {
+  relationshipFiltersCustomized.value = true
   hiddenRelationshipTypes.value = checked
     ? hiddenRelationshipTypes.value.filter(value => value !== type)
     : [...hiddenRelationshipTypes.value, type]
@@ -1057,6 +1062,7 @@ async function persistVisualizerPreference(): Promise<void> {
     await saveVisualizerPreference(activeTreeId.value, 'workspace', {
       visualizer: visualizer.value,
       hiddenRelationshipTypes: hiddenRelationshipTypes.value,
+      relationshipFiltersCustomized: relationshipFiltersCustomized.value,
       focusHops: focusHops.value,
       layoutSeed: layoutSeed.value,
       nodePositions: nodePositions.value,
@@ -1284,6 +1290,8 @@ onBeforeUnmount(() => {
             :open-branch-label="t('visualizer.openBranch')"
             :focus-hops-label="t('graph.focusHops')"
             :show-isolated-label="t('graph.showIsolated')"
+            :show-more-label="t('visualizer.showMoreFilters')"
+            :show-less-label="t('visualizer.showLessFilters')"
             :rearrange-label="t('graph.rearrange')"
             :canvas-menu-label="t('graph.canvasMenu')"
             :add-person-label="t('actions.addPerson')"

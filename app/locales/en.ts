@@ -241,6 +241,8 @@ export default {
         openBranch: "Open branch",
         timeline: "Event timeline",
         filters: "Relationship filters",
+        showMoreFilters: "Show more filters",
+        showLessFilters: "Show less filters",
         noEvents: "Add events or dates for people and relationships to see the timeline.",
         relationshipBegan: "Relationship began: {relationship}",
         relationshipEnded: "Relationship ended: {relationship}",

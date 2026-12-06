@@ -4,7 +4,7 @@ import { Controls } from '@vue-flow/controls'
 import { MiniMap } from '@vue-flow/minimap'
 import { BaseEdge, Handle, Position, VueFlow, type Connection, type Node, type NodeMouseEvent, type VueFlowStore, type XYPosition } from '@vue-flow/core'
 import { computed, nextTick, ref, watch } from 'vue'
-import { ChevronRight } from '@lucide/vue'
+import { ChevronDown, ChevronRight, ChevronUp } from '@lucide/vue'
 import type { Person, Relationship } from '../domain/family'
 import { familyTreeEdgePath } from '../presentation/family-tree-edge'
 import { toFamilyGraph } from '../presentation/vue-flow-adapter'
@@ -27,6 +27,8 @@ const props = defineProps<{
   branchRootId: string
   branchPath: string[]
   filtersLabel: string
+  showMoreLabel: string
+  showLessLabel: string
   branchNavigationLabel: string
   openBranchLabel: string
   focusHopsLabel: string
@@ -271,6 +273,12 @@ function deselectNode(): void {
   emit('selectPerson', '')
 }
 
+// Filters collapse to the enabled relationship types; expanding reveals every type.
+const showAllFilters = ref(false)
+const displayedRelationshipTypes = computed(() => showAllFilters.value
+  ? props.relationshipTypes
+  : props.relationshipTypes.filter(type => !props.hiddenRelationshipTypes.includes(type)))
+
 function updateFilter(type: string, event: Event): void {
   emit('toggleRelationshipType', type, (event.target as HTMLInputElement).checked)
 }
@@ -459,10 +467,14 @@ function verticalFamilyTreePath(edge: {
     </nav>
     <div class="relationship-filters">
       <span>{{ filtersLabel }}</span>
-      <label v-for="type in relationshipTypes" :key="type">
+      <label v-for="type in displayedRelationshipTypes" :key="type">
         <input type="checkbox" :checked="!hiddenRelationshipTypes.includes(type)" @change="updateFilter(type, $event)">
         {{ relationshipLabels[type] || type.replaceAll('_', ' ') }}
       </label>
+      <button type="button" @click="showAllFilters = !showAllFilters">
+        <AppIcon :icon="showAllFilters ? ChevronUp : ChevronDown" :size="12" />
+        {{ showAllFilters ? showLessLabel : showMoreLabel }}
+      </button>
       <label>
         {{ focusHopsLabel }}
         <select :value="focusHops" @change="updateFocusHops">
@@ -625,6 +637,8 @@ function verticalFamilyTreePath(edge: {
 .relationship-filters { position: absolute; z-index: 4; top: 12px; left: 12px; display: flex; max-width: 200px; max-height: 55%; flex-direction: column; gap: .4rem; padding: .75rem; overflow: auto; border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface); font-size: var(--font-size-caption); scrollbar-width: thin; }
 .relationship-filters span { color: var(--color-text-heading-soft); font-size: var(--font-size-ui); font-weight: var(--font-weight-medium); }
 .relationship-filters label { display: flex; align-items: center; gap: .5rem; color: var(--color-text-muted); }
+.relationship-filters button { min-height: 24px; padding: 0; border: 0; background: transparent; color: var(--color-accent); font-size: var(--font-size-caption); }
+.relationship-filters button:hover { background: transparent; color: var(--color-accent-bright); text-decoration: underline; }
 .relationship-filters input { width: 16px; min-width: 16px; height: 16px; min-height: 16px; margin: 0; padding: 0; accent-color: var(--color-accent); }
 .relationship-filters select { min-height: 30px; padding: .2rem .4rem; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-bg); color: var(--color-text); }
 .graph-actions { position: absolute; z-index: 4; top: 12px; right: 12px; }
