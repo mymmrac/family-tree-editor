@@ -82,7 +82,7 @@ const shareBusy = ref(false)
 const shareLink = ref('')
 const shareUserToken = ref('')
 const shareGuestToken = ref('')
-const showShareSettings = ref(false)
+const showShareModal = ref(false)
 const sharedMode = ref(false)
 const sharedSnapshotId = ref('')
 const sharedTreeName = ref('')
@@ -851,6 +851,7 @@ async function downloadBackup(): Promise<void> {
 
 async function shareActiveTree(): Promise<void> {
   if (!activeTreeId.value || sharedMode.value) return
+  showShareModal.value = true
   shareBusy.value = true
   errorMessage.value = ''
   notice.value = ''
@@ -918,7 +919,7 @@ async function openSharedLink(): Promise<void> {
     visualizer.value = 'network'
     await refreshMediaUrls()
     await updateStorageEstimate()
-    notice.value = t('share.loaded')
+    notice.value = t('share.readOnlyNotice', { name: sharedTreeName.value || t('common.unnamedPerson') })
   } catch (error) {
     errorMessage.value = t('share.openFailed', { reason: error instanceof Error ? error.message : String(error) })
   } finally {
@@ -1116,6 +1117,20 @@ watch(locale, value => {
 })
 watch(searchQuery, () => { peopleDisplayLimit.value = 200 })
 
+// Toasts auto-dismiss so they never push content around; errors stay up longer.
+const noticeTimeoutMs = 8000
+const errorTimeoutMs = 12000
+let noticeTimer = 0
+let errorTimer = 0
+watch(notice, value => {
+  window.clearTimeout(noticeTimer)
+  if (value) noticeTimer = window.setTimeout(() => { notice.value = '' }, noticeTimeoutMs)
+})
+watch(errorMessage, value => {
+  window.clearTimeout(errorTimer)
+  if (value) errorTimer = window.setTimeout(() => { errorMessage.value = '' }, errorTimeoutMs)
+})
+
 function handleKeydown(event: KeyboardEvent): void {
   if (lightboxPhoto.value) {
     if (event.key === 'Escape') closePhotoViewer()
@@ -1125,7 +1140,10 @@ function handleKeydown(event: KeyboardEvent): void {
     return
   }
 
-  if (event.key === 'Escape' && panel.value) panel.value = null
+  if (event.key === 'Escape') {
+    if (panel.value) panel.value = null
+    else if (showShareModal.value) showShareModal.value = false
+  }
 
   const target = event.target
   const isTextEntryTarget = target instanceof HTMLElement &&
@@ -1167,6 +1185,8 @@ onMounted(async () => {
 
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', handleKeydown)
+  window.clearTimeout(noticeTimer)
+  window.clearTimeout(errorTimer)
   Object.values(mediaUrls.value).forEach(url => URL.revokeObjectURL(url))
 })
 </script>
@@ -1181,43 +1201,11 @@ onBeforeUnmount(() => {
         </select></label>
         <label v-if="!sharedMode" class="file-action">{{ t('actions.import') }}<input class="sr-only" type="file" accept=".zip,application/zip" @change="chooseBackup"></label>
         <button v-if="!sharedMode" type="button" @click="downloadBackup">{{ t('actions.export') }}</button>
-        <button v-if="!sharedMode" type="button" @click="showShareSettings = !showShareSettings">{{ t('share.settings') }}</button>
-        <button v-if="!sharedMode" type="button" :disabled="!activeTreeId || shareBusy" @click="shareActiveTree">{{ shareBusy ? t('share.creating') : t('actions.share') }}</button>
+        <button v-if="!sharedMode" type="button" @click="showShareModal = true">{{ t('share.settings') }}</button>
+        <button v-if="!sharedMode" type="button" :disabled="!activeTreeId || shareBusy" @click="shareActiveTree">{{ t('actions.share') }}</button>
         <button v-if="sharedMode" type="button" @click="exitSharedMode">{{ t('share.exit') }}</button>
       </div>
     </header>
-
-    <div v-if="errorMessage" class="notice error" role="alert">{{ errorMessage }}<button :aria-label="t('common.dismiss')" @click="errorMessage = ''">×</button></div>
-    <div v-if="notice" class="notice" role="status">{{ notice }}<button :aria-label="t('common.dismiss')" @click="notice = ''">×</button></div>
-
-    <section v-if="sharedMode" class="notice share-banner" role="status">
-      <span>{{ t('share.readOnlyBanner', { name: sharedTreeName || t('common.unnamedPerson') }) }}</span>
-    </section>
-
-    <section v-if="!sharedMode && (shareLink || shareGuestToken || showShareSettings)" class="share-panel">
-      <div class="share-panel-heading">
-        <div>
-          <p class="eyebrow">{{ t('share.title') }}</p>
-          <p class="muted share-hint">{{ t('share.hint') }}</p>
-        </div>
-        <button type="button" @click="showShareSettings = !showShareSettings">{{ showShareSettings ? t('share.hideSettings') : t('share.settings') }}</button>
-      </div>
-      <div v-if="shareLink" class="share-link-row">
-        <input class="share-link-input" :value="shareLink" readonly :aria-label="t('share.linkLabel')">
-        <button type="button" @click="copyShareLink">{{ t('share.copy') }}</button>
-      </div>
-      <div v-if="showShareSettings" class="share-settings">
-        <label>
-          <span>{{ t('share.userToken') }}</span>
-          <input v-model="shareUserToken" data-bwignore="true" data-lpignore="true" :placeholder="t('share.userTokenPlaceholder')">
-        </label>
-        <div class="share-settings-actions">
-          <button type="button" @click="saveShareSettings">{{ t('share.saveSettings') }}</button>
-          <button type="button" :disabled="!shareGuestToken" @click="resetGuestToken">{{ t('share.resetGuestToken') }}</button>
-          <span class="muted">{{ shareGuestToken ? t('share.guestTokenSaved') : t('share.noGuestToken') }}</span>
-        </div>
-      </div>
-    </section>
 
     <section v-if="loading" class="empty-state"><p>{{ t('app.loading') }}</p></section>
     <section v-else-if="!sharedMode && !trees.length" class="empty-state setup-state">
@@ -1533,6 +1521,30 @@ onBeforeUnmount(() => {
       <section class="confirm-modal" role="alertdialog" aria-modal="true"><h2>{{ t('actions.import') }}</h2><p>{{ restoreSummary }}</p><div class="modal-actions"><button @click="pendingRestore = null">{{ t('actions.cancel') }}</button><button class="primary" @click="confirmRestore">{{ t('actions.import') }}</button></div></section>
     </div>
 
+    <div v-if="showShareModal" class="modal-backdrop" @click.self="showShareModal = false">
+      <section class="editor-modal share-modal" role="dialog" aria-modal="true" aria-labelledby="dialog-title-share">
+        <div class="modal-heading"><h2 id="dialog-title-share">{{ t('share.title') }}</h2><button type="button" :aria-label="t('common.dismiss')" @click="showShareModal = false">×</button></div>
+        <p class="muted share-hint">{{ t('share.hint') }}</p>
+        <p v-if="shareBusy" class="muted share-busy" role="status">{{ t('share.creating') }}</p>
+        <div v-if="shareLink" class="share-link-row">
+          <input class="share-link-input" :value="shareLink" readonly :aria-label="t('share.linkLabel')">
+          <button type="button" @click="copyShareLink">{{ t('share.copy') }}</button>
+        </div>
+        <div class="share-settings">
+          <label>
+            <span>{{ t('share.userToken') }}</span>
+            <input v-model="shareUserToken" data-bwignore="true" data-lpignore="true" :placeholder="t('share.userTokenPlaceholder')">
+          </label>
+          <div class="share-settings-actions">
+            <button type="button" @click="saveShareSettings">{{ t('share.saveSettings') }}</button>
+            <button type="button" :disabled="!shareGuestToken" @click="resetGuestToken">{{ t('share.resetGuestToken') }}</button>
+            <span class="muted">{{ shareGuestToken ? t('share.guestTokenSaved') : t('share.noGuestToken') }}</span>
+          </div>
+        </div>
+        <div class="modal-actions"><button class="primary" type="button" :disabled="!activeTreeId || shareBusy" @click="shareActiveTree">{{ t('share.createLink') }}</button></div>
+      </section>
+    </div>
+
     <div v-if="lightboxPhoto && mediaUrls[lightboxPhoto.id]" class="photo-viewer" role="dialog" aria-modal="true" :aria-label="t('media.viewerTitle')" @click.self="closePhotoViewer">
       <button ref="photoViewerCloseButton" class="photo-viewer-close" type="button" :aria-label="t('media.closeViewer')" @click="closePhotoViewer">×</button>
       <button class="photo-viewer-nav photo-viewer-previous" type="button" :aria-label="t('media.previousPhoto')" :disabled="lightboxPhotoIndex <= 0" @click="movePhotoViewer(-1)">‹</button>
@@ -1542,6 +1554,10 @@ onBeforeUnmount(() => {
         <div><strong>{{ lightboxPhoto.caption || lightboxPhoto.filename }}</strong><small>{{ lightboxPhotoIndex + 1 }} / {{ selectedPhotos.length }}</small></div>
         <button type="button" @click="downloadMedia(lightboxPhoto)">{{ t('media.download') }}</button>
       </div>
+    </div>
+    <div class="toast-stack">
+      <div v-if="errorMessage" class="toast error" role="alert"><span>{{ errorMessage }}</span><button type="button" :aria-label="t('common.dismiss')" @click="errorMessage = ''">×</button></div>
+      <div v-if="notice" class="toast" role="status"><span>{{ notice }}</span><button type="button" :aria-label="t('common.dismiss')" @click="notice = ''">×</button></div>
     </div>
   </main>
 </template>
@@ -1559,17 +1575,16 @@ onBeforeUnmount(() => {
 .load-more { width: 100%; margin-top: .5rem; color: var(--color-text-muted); font-size: var(--font-size-ui); }.visualization { display: flex; min-width: 0; min-height: 0; flex-direction: column; }.visualization-header { display: flex; min-height: 52px; align-items: center; justify-content: space-between; gap: .75rem; padding: .45rem .8rem; border-bottom: 1px solid var(--color-border); }.visualization-header > button { font-size: var(--font-size-ui); }.view-tabs { display: flex; gap: .15rem; padding: 3px; border-radius: var(--radius-pill); background: var(--color-toggle-track); box-shadow: var(--color-inset-highlight) 1px 1px 0 0 inset, var(--color-inset-shadow) -1px -1px 0 0 inset; }.view-tabs button { min-height: 32px; padding: .3rem .85rem; border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--color-text-muted); font-size: var(--font-size-ui); }.view-tabs button.active { background: var(--color-surface-elevated); color: var(--color-text-bright); }.view-tabs button:hover { color: var(--color-text-bright); }
 .timeline-view { min-height: 0; padding: 1.5rem 2rem; overflow: auto; scrollbar-color: var(--color-border-strong) transparent; scrollbar-width: thin; }.timeline-event { display: grid; min-height: 88px; grid-template-columns: 100px 18px minmax(0, 1fr); gap: .75rem; }.timeline-event time { padding-top: .1rem; color: var(--color-text-muted); font-size: var(--font-size-ui); font-variant-numeric: tabular-nums; }.timeline-dot { position: relative; width: 10px; height: 10px; margin-top: .35rem; border: 2px solid var(--color-accent); border-radius: var(--radius-pill); background: var(--color-bg); }.timeline-dot::after { position: absolute; top: 8px; left: 2px; height: 80px; border-left: 1px solid var(--color-border-strong); content: ""; }.timeline-event:last-child .timeline-dot::after { display: none; }.timeline-event h3 { margin: 0; color: var(--color-text-bright); font-size: var(--font-size-subtitle); font-weight: var(--font-weight-medium); }.timeline-event p { margin: .35rem 0; color: var(--color-text-muted); font-size: var(--font-size-ui); }.text-button { min-height: 28px; margin-right: .45rem; padding: 0; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--color-accent); font-size: var(--font-size-ui); }.text-button:hover { background: transparent; color: var(--color-accent-bright); text-decoration: underline; }
 .detail-heading { align-items: flex-start; justify-content: space-between; gap: .75rem; }.detail-heading h1 { max-width: 100%; margin: .15rem 0 .45rem; color: var(--color-text-bright); font-size: var(--font-size-subtitle-lg); font-weight: var(--font-weight-medium); line-height: var(--line-height-display); letter-spacing: var(--letter-spacing-heading); overflow-wrap: anywhere; }.compact-actions { flex: none; }.compact-actions button, .section-heading button, .record-row > button:not(.record-copy), .modal-heading button { min-width: 34px; min-height: 34px; padding: .3rem .5rem; }.eyebrow { margin: .2rem 0; color: var(--color-text-muted); font-size: var(--font-size-caption); }.detail-line, .bio, .notes-block { color: var(--color-text-muted); font-size: var(--font-size-ui); line-height: var(--line-height-body-tight); }.bio { white-space: pre-wrap; }.detail-section { margin-top: .9rem; padding-top: .8rem; border-top: 1px solid var(--color-border); }.section-heading { justify-content: space-between; }.section-heading h2 { margin: .15rem 0; }.record-row { display: flex; min-width: 0; align-items: center; gap: .35rem; padding: .35rem 0; border-top: 1px solid var(--color-border); }.record-copy { flex: 1; overflow: hidden; border-color: transparent; background: transparent; padding: .3rem; text-align: left; }.record-copy:hover { background: var(--color-hover-surface); }.media-item { border-top: 1px solid var(--color-border); }.media-row { display: flex; min-width: 0; align-items: center; gap: .4rem; padding: .5rem 0; }.media-row img, .media-placeholder { width: 48px; height: 48px; flex: none; border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); background: var(--color-surface-elevated); object-fit: cover; }.media-placeholder { display: grid; place-items: center; color: var(--color-text-muted); }.media-copy { flex: 1; overflow: hidden; }.media-row .media-caption { width: 92px; min-width: 0; min-height: 34px; padding: .35rem .5rem; font-size: var(--font-size-caption); }.media-custom-fields { margin: 0 .5rem .6rem; }.media-custom-fields summary { padding: .35rem 0; color: var(--color-text-muted); font-size: var(--font-size-caption); cursor: pointer; }.primary-label { color: var(--color-accent); font-size: var(--font-size-caption); }.icon-upload { display: inline-flex; min-width: 34px; min-height: 34px; align-items: center; justify-content: center; padding: .25rem .5rem; border: 1px solid var(--color-border); border-radius: var(--radius-pill); background: var(--color-surface); color: var(--color-text); cursor: pointer; }.notes-block { padding-top: .8rem; border-top: 1px solid var(--color-border); white-space: pre-wrap; }.empty-inspector { padding-top: 1rem; }.empty-inspector h2 { margin: .5rem 0; color: var(--color-text-bright); font-size: var(--font-size-subtitle); font-weight: var(--font-weight-medium); }.muted { color: var(--color-text-muted); font-size: var(--font-size-ui); line-height: var(--line-height-body-tight); }.statusbar { min-height: 38px; justify-content: flex-start; padding-block: .35rem; border-top: 1px solid var(--color-border); border-bottom: 0; color: var(--color-text-muted); font-size: var(--font-size-caption); }.backup-reminder { margin-left: auto; color: var(--color-text-dim); }
-.empty-state { width: min(480px, calc(100% - 2rem)); margin: auto; padding: 2rem; }.setup-state { border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface); }.setup-state h1 { color: var(--color-text-bright); font-size: var(--font-size-display-section-sm); font-weight: var(--font-weight-medium); letter-spacing: var(--letter-spacing-heading); }.tree-create, .editor-form { display: flex; flex-direction: column; gap: .85rem; }.tree-create label, .editor-form label { display: flex; flex-direction: column; gap: .35rem; color: var(--color-text); font-size: var(--font-size-ui); }.tree-create label:has(:required), .editor-form label:has(:required) { position: relative; padding-left: .7rem; }.tree-create label:has(:required)::before, .editor-form label:has(:required)::before { position: absolute; left: 0; color: var(--color-accent); font-weight: var(--font-weight-semibold); content: "*"; }.tree-create input, .tree-create textarea, .editor-form input:not([type="checkbox"]), .editor-form select, .editor-form textarea { width: 100%; }.tag-field { display: flex; flex-direction: column; gap: .35rem; color: var(--color-text); font-size: var(--font-size-ui); }.notice { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin: .6rem 1rem; padding: .65rem .85rem; border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-text); font-size: var(--font-size-ui); }.notice.error { border-color: var(--color-accent-glow-55); }.modal-backdrop { position: fixed; z-index: calc(var(--z-header) + 1); inset: 0; display: grid; place-items: center; padding: 1rem; background: var(--color-overlay-header); backdrop-filter: blur(8px); }.editor-modal, .confirm-modal { width: min(680px, 100%); max-height: min(90vh, 900px); padding: 1.25rem; overflow: auto; border: 1px solid var(--color-border-strong); border-radius: var(--radius-frame); background: var(--color-surface); }.modal-heading { justify-content: space-between; margin-bottom: 1rem; padding-bottom: .7rem; border-bottom: 1px solid var(--color-border); }.modal-heading h2 { margin: 0; color: var(--color-text-bright); font-size: var(--font-size-subtitle); font-weight: var(--font-weight-medium); }.modal-actions { justify-content: flex-end; margin-top: .5rem; padding-top: .5rem; }.editor-form fieldset { padding: .85rem; border: 1px solid var(--color-border); border-radius: var(--radius-md); }.editor-form legend { padding-inline: .35rem; color: var(--color-text-muted); font-size: var(--font-size-ui); }.form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }.editor-form details { padding: .8rem 0; border-top: 1px solid var(--color-border); }.editor-form summary { margin-bottom: .6rem; color: var(--color-text-heading-soft); font-size: var(--font-size-ui); cursor: pointer; }.editor-form details label { margin-bottom: .65rem; }.editor-form label:has(> input[type="checkbox"]) { flex-direction: row; align-items: center; padding: .35rem 0; }.editor-form input[type="checkbox"], .relationship-filters input { width: 16px; min-width: 16px; height: 16px; min-height: 16px; accent-color: var(--color-accent); }.existing-fields { margin-top: 1rem; padding-top: .75rem; border-top: 1px solid var(--color-border); }.existing-fields h3 { color: var(--color-text-heading-soft); font-size: var(--font-size-ui); font-weight: var(--font-weight-medium); }
-.share-panel { margin: .6rem 1rem 0; padding: .8rem 1rem; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); }
-.share-panel-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
-.share-hint { margin: .25rem 0 0; }
+.empty-state { width: min(480px, calc(100% - 2rem)); margin: auto; padding: 2rem; }.setup-state { border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface); }.setup-state h1 { color: var(--color-text-bright); font-size: var(--font-size-display-section-sm); font-weight: var(--font-weight-medium); letter-spacing: var(--letter-spacing-heading); }.tree-create, .editor-form { display: flex; flex-direction: column; gap: .85rem; }.tree-create label, .editor-form label { display: flex; flex-direction: column; gap: .35rem; color: var(--color-text); font-size: var(--font-size-ui); }.tree-create label:has(:required), .editor-form label:has(:required) { position: relative; padding-left: .7rem; }.tree-create label:has(:required)::before, .editor-form label:has(:required)::before { position: absolute; left: 0; color: var(--color-accent); font-weight: var(--font-weight-semibold); content: "*"; }.tree-create input, .tree-create textarea, .editor-form input:not([type="checkbox"]), .editor-form select, .editor-form textarea { width: 100%; }.tag-field { display: flex; flex-direction: column; gap: .35rem; color: var(--color-text); font-size: var(--font-size-ui); }.toast-stack { position: fixed; right: 1rem; bottom: 3rem; z-index: calc(var(--z-header) + 3); display: flex; min-width: 0; flex-direction: column; align-items: flex-end; gap: .5rem; pointer-events: none; }.toast { display: flex; max-width: min(460px, calc(100vw - 2rem)); align-items: center; gap: .75rem; padding: .55rem .55rem .55rem .85rem; border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-text); font-size: var(--font-size-ui); box-shadow: 0 12px 32px oklab(0 0 0 / .5); pointer-events: auto; animation: toast-in var(--transition-fast); }.toast.error { border-color: var(--color-accent-glow-55); }.toast span { min-width: 0; overflow-wrap: anywhere; }.toast button { min-width: 28px; min-height: 28px; padding: 0 8px; }@keyframes toast-in { from { opacity: 0; transform: translateY(.35rem); } }.modal-backdrop { position: fixed; z-index: calc(var(--z-header) + 1); inset: 0; display: grid; place-items: center; padding: 1rem; background: var(--color-overlay-header); backdrop-filter: blur(8px); }.editor-modal, .confirm-modal, .share-modal { width: min(680px, 100%); max-height: min(90vh, 900px); padding: 1.25rem; overflow: auto; border: 1px solid var(--color-border-strong); border-radius: var(--radius-frame); background: var(--color-surface); }.modal-heading { justify-content: space-between; margin-bottom: 1rem; padding-bottom: .7rem; border-bottom: 1px solid var(--color-border); }.modal-heading h2 { margin: 0; color: var(--color-text-bright); font-size: var(--font-size-subtitle); font-weight: var(--font-weight-medium); }.modal-actions { justify-content: flex-end; margin-top: .5rem; padding-top: .5rem; }.editor-form fieldset { padding: .85rem; border: 1px solid var(--color-border); border-radius: var(--radius-md); }.editor-form legend { padding-inline: .35rem; color: var(--color-text-muted); font-size: var(--font-size-ui); }.form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }.editor-form details { padding: .8rem 0; border-top: 1px solid var(--color-border); }.editor-form summary { margin-bottom: .6rem; color: var(--color-text-heading-soft); font-size: var(--font-size-ui); cursor: pointer; }.editor-form details label { margin-bottom: .65rem; }.editor-form label:has(> input[type="checkbox"]) { flex-direction: row; align-items: center; padding: .35rem 0; }.editor-form input[type="checkbox"], .relationship-filters input { width: 16px; min-width: 16px; height: 16px; min-height: 16px; accent-color: var(--color-accent); }.existing-fields { margin-top: 1rem; padding-top: .75rem; border-top: 1px solid var(--color-border); }.existing-fields h3 { color: var(--color-text-heading-soft); font-size: var(--font-size-ui); font-weight: var(--font-weight-medium); }
+.share-modal { width: min(560px, 100%); }
+.share-hint { margin: 0; }
+.share-busy { margin: .75rem 0 0; }
 .share-link-row { display: flex; gap: .6rem; margin-top: .75rem; }
 .share-link-input { flex: 1; min-width: 0; }
 .share-settings { display: flex; flex-direction: column; gap: .75rem; margin-top: .85rem; padding-top: .75rem; border-top: 1px solid var(--color-border); }
 .share-settings label { display: flex; flex-direction: column; gap: .35rem; color: var(--color-text); font-size: var(--font-size-ui); }
 .share-settings input { width: 100%; }
 .share-settings-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
-.share-banner { margin-bottom: 0; }
 .shared-tree-name { display: flex; flex-direction: column; gap: .15rem; }
 .shared-tree-name strong { color: var(--color-text-bright); font-size: var(--font-size-ui); font-weight: var(--font-weight-medium); }
 
