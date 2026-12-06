@@ -13,7 +13,7 @@ import {
 import { familyTreeDatabase } from './family-database'
 
 const manifestSchema = z.strictObject({
-  format: z.literal('family-tree-backup'),
+  format: z.enum(['family-tree-backup', 'family-tree-share']),
   formatVersion: z.literal(1),
   appVersion: z.string(),
   exportedAt: z.iso.datetime(),
@@ -73,6 +73,33 @@ export async function exportBackup(): Promise<Blob> {
   return zip.generateAsync({ type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 6 } })
 }
 
+export async function exportShareSnapshot(treeId: string): Promise<Blob> {
+  const [tree, people, relationships, events, sources, customFields, relationshipInferenceSuppressions] = await Promise.all([
+    familyTreeDatabase.trees.get(treeId),
+    familyTreeDatabase.people.where('treeId').equals(treeId).toArray(),
+    familyTreeDatabase.relationships.where('treeId').equals(treeId).toArray(),
+    familyTreeDatabase.events.where('treeId').equals(treeId).toArray(),
+    familyTreeDatabase.sources.where('treeId').equals(treeId).toArray(),
+    familyTreeDatabase.customFields.where('treeId').equals(treeId).toArray(),
+    familyTreeDatabase.relationshipInferenceSuppressions.where('treeId').equals(treeId).toArray()
+  ])
+  if (!tree) throw new Error(`Family tree ${treeId} does not exist`)
+
+  const zip = new JSZip()
+  zip.file('manifest.json', JSON.stringify({
+    format: 'family-tree-share',
+    formatVersion: 1,
+    appVersion: '1.0.0',
+    exportedAt: new Date().toISOString(),
+    trees: [{ id: tree.id, name: tree.name }],
+    media: []
+  }))
+  const data = { trees: [tree], people, relationships, events, sources, media: [], customFields, relationshipInferenceSuppressions }
+  for (const [name, records] of Object.entries(data)) zip.file(`data/${name}.json`, JSON.stringify(records))
+
+  return zip.generateAsync({ type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 6 } })
+}
+
 export async function inspectBackup(file: Blob): Promise<{ treeCount: number; personCount: number; relationshipCount: number; mediaCount: number }> {
   const { data } = await readAndValidateArchive(file)
   return {
@@ -84,7 +111,8 @@ export async function inspectBackup(file: Blob): Promise<{ treeCount: number; pe
 }
 
 export async function restoreBackup(file: Blob): Promise<void> {
-  const { data, blobs } = await readAndValidateArchive(file)
+  const { data, blobs, manifest } = await readAndValidateArchive(file)
+  if (manifest.format !== 'family-tree-backup') throw new Error('This file is a shared tree snapshot, not a full backup')
   await familyTreeDatabase.transaction(
     'rw',
     [
@@ -127,7 +155,14 @@ export async function restoreBackup(file: Blob): Promise<void> {
   )
 }
 
-async function readAndValidateArchive(file: Blob): Promise<{ data: ArchiveData; blobs: { id: string; blob: Blob }[] }> {
+export async function readShareSnapshot(file: Blob): Promise<{ manifest: z.infer<typeof manifestSchema>; data: ArchiveData }> {
+  const { data, manifest } = await readAndValidateArchive(file)
+  if (manifest.format !== 'family-tree-share') throw new Error('The selected file is not a shared tree snapshot')
+  if (data.trees.length !== 1) throw new Error('Shared snapshot must contain exactly one tree')
+  return { manifest, data }
+}
+
+async function readAndValidateArchive(file: Blob): Promise<{ manifest: z.infer<typeof manifestSchema>; data: ArchiveData; blobs: { id: string; blob: Blob }[] }> {
   let zip: JSZip
   try {
     zip = await JSZip.loadAsync(file)
@@ -277,5 +312,5 @@ async function readAndValidateArchive(file: Blob): Promise<{ data: ArchiveData; 
     blobs.push({ id: item.id, blob })
   }
 
-  return { data, blobs }
+  return { manifest, data, blobs }
 }

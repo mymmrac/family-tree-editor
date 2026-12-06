@@ -40,6 +40,7 @@ const props = defineProps<{
   relationshipLimitReachedLabel: string
   largeGraphHint: string
   showLargeGraphHint: boolean
+  readOnly?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -288,6 +289,7 @@ function closeContextMenu(): void {
 
 function openContextMenu(event: MouseEvent, personId?: string): void {
   event.preventDefault()
+  if (props.readOnly) return
 
   const frame = graphFrame.value as HTMLElement | null
   if (!frame) return
@@ -321,6 +323,7 @@ function addRelatedPerson(relationshipType: 'parent' | 'child' | 'spouse'): void
 }
 
 function startRelationshipConnection(event: { nodeId?: string }): void {
+  if (props.readOnly) return
   connectionStartPersonId.value = event.nodeId
 }
 
@@ -333,7 +336,7 @@ function createRelationship(connection: Connection): void {
 
   const startedFrom = connectionStartPersonId.value || connection.source
   const connectedTo = connection.source === startedFrom ? connection.target : connection.source
-  if (!startedFrom || !connectedTo || startedFrom === connectedTo) return
+  if (props.readOnly || !startedFrom || !connectedTo || startedFrom === connectedTo) return
 
   emit('createRelationship', startedFrom, connectedTo)
 }

@@ -1,7 +1,7 @@
 import JSZip from 'jszip'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { familyTreeDatabase } from '../app/persistence/family-database'
-import { exportBackup, inspectBackup, restoreBackup } from '../app/persistence/backup'
+import { exportBackup, exportShareSnapshot, inspectBackup, readShareSnapshot, restoreBackup } from '../app/persistence/backup'
 import { listPeople, saveFamilyTree, savePerson } from '../app/persistence/family-repository'
 
 const treeId = '10000000-0000-4000-8000-000000000001'
@@ -114,5 +114,29 @@ describe('ZIP backup restore', () => {
     const unsafeBackup = await zip.generateAsync({ type: 'blob' })
 
     await expect(inspectBackup(unsafeBackup)).rejects.toThrow('Unsafe or unsupported archive path')
+  })
+
+  it('exports a read-only single-tree share snapshot without media files', async () => {
+    await saveFamilyTree({ id: treeId, name: 'Shared family', ...metadata() })
+    await savePerson({ id: personId, treeId, givenName: 'Katherine', ...metadata() })
+    await familyTreeDatabase.media.put({
+      id: '10000000-0000-4000-8000-000000000003', treeId, personIds: [personId],
+      eventIds: [], relationshipIds: [], sourceIds: [], kind: 'photo', filename: 'portrait.png',
+      mimeType: 'image/png', size: 4, customFields: {}, isPrimary: true, createdAt: new Date().toISOString()
+    })
+    await familyTreeDatabase.mediaFiles.put({ id: '10000000-0000-4000-8000-000000000003', blob: new Blob(['data']) })
+
+    const snapshot = await exportShareSnapshot(treeId)
+    const zip = await JSZip.loadAsync(snapshot)
+    expect(zip.file('manifest.json')).not.toBeNull()
+    expect(zip.file('media/10000000-0000-4000-8000-000000000003')).toBeNull()
+
+    const { manifest, data } = await readShareSnapshot(snapshot)
+    expect(manifest.format).toBe('family-tree-share')
+    expect(data.trees).toHaveLength(1)
+    expect(data.people[0]?.givenName).toBe('Katherine')
+    expect(data.media).toEqual([])
+
+    await expect(restoreBackup(snapshot)).rejects.toThrow('shared tree snapshot')
   })
 })

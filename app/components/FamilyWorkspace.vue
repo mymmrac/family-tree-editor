@@ -39,6 +39,8 @@ import {
   saveVisualizerPreference
 } from '../persistence/family-repository'
 
+import { clearShareGuestToken, createShareLink, getShareTokens, loadSharedSnapshot, parseShareHash, saveShareUserToken } from '../persistence/share'
+
 const { t, locale, setLocale } = useI18n()
 const FamilyNetwork = defineAsyncComponent(() => import('./FamilyNetwork.vue'))
 const loading = ref(true)
@@ -76,6 +78,15 @@ const isFileDragActive = ref(false)
 let fileDragDepth = 0
 const restoreSummary = ref('')
 const pendingRestore = ref<Blob | null>(null)
+const shareBusy = ref(false)
+const shareLink = ref('')
+const shareUserToken = ref('')
+const shareGuestToken = ref('')
+const showShareSettings = ref(false)
+const sharedMode = ref(false)
+const sharedSnapshotId = ref('')
+const sharedTreeName = ref('')
+const sharedImportedAt = ref('')
 const treeDraft = reactive({ name: '', description: '' })
 const personDraft = reactive({
   id: '', givenName: '', middleName: '', familyName: '', birthName: '', preferredName: '', aliases: '',
@@ -304,9 +315,31 @@ async function updateStorageEstimate(): Promise<void> {
   }
 }
 
+function applySnapshotData(snapshot: { tree: { id: string; name: string }; people: Person[]; relationships: Relationship[]; events: FamilyEvent[]; sources: Source[]; media: Media[]; customFields: CustomFieldDefinition[] }) {
+  people.value = snapshot.people
+  relationships.value = snapshot.relationships
+  events.value = snapshot.events
+  sources.value = snapshot.sources
+  media.value = snapshot.media
+  customFields.value = snapshot.customFields
+  Object.keys(mediaCustomValues).forEach(id => delete mediaCustomValues[id])
+  snapshot.media.forEach(item => { mediaCustomValues[item.id] = { ...item.customFields } })
+  if (selectedPersonId.value && !snapshot.people.some(person => person.id === selectedPersonId.value)) {
+    selectedPersonId.value = ''
+    focusedView.value = false
+  }
+  if (!snapshot.people.some(person => person.id === verticalBranchRootId.value)) {
+    verticalBranchRootId.value = selectedPersonId.value || snapshot.people[0]?.id || ''
+    verticalBranchHistory.value = []
+  }
+}
+
 async function refresh(): Promise<void> {
   errorMessage.value = ''
   trees.value = await listFamilyTrees()
+  if (sharedMode.value) {
+    return
+  }
   if (!activeTreeId.value || !trees.value.some(tree => tree.id === activeTreeId.value)) activeTreeId.value = trees.value[0]?.id || ''
   if (!activeTreeId.value) {
     people.value = []
@@ -362,18 +395,7 @@ async function refresh(): Promise<void> {
   const nextSources = recordResults[3] as Source[]
   const nextMedia = recordResults[4] as Media[]
   const nextFields = recordResults[5] as CustomFieldDefinition[]
-  people.value = nextPeople
-  relationships.value = nextRelationships
-  events.value = nextEvents
-  sources.value = nextSources
-  media.value = nextMedia
-  customFields.value = nextFields
-  Object.keys(mediaCustomValues).forEach(id => delete mediaCustomValues[id])
-  nextMedia.forEach(item => { mediaCustomValues[item.id] = { ...item.customFields } })
-  if (selectedPersonId.value && !nextPeople.some(person => person.id === selectedPersonId.value)) {
-    selectedPersonId.value = ''
-    focusedView.value = false
-  }
+  applySnapshotData({ tree: { id: treeId, name: activeTree.value?.name || '' }, people: nextPeople, relationships: nextRelationships, events: nextEvents, sources: nextSources, media: nextMedia, customFields: nextFields })
   const savedBranchRoot = preference?.data?.verticalBranchRootId
   verticalBranchRootId.value = typeof savedBranchRoot === 'string' && nextPeople.some(person => person.id === savedBranchRoot)
     ? savedBranchRoot
@@ -401,6 +423,7 @@ async function safely(action: () => Promise<void>, refreshWorkspace = true): Pro
   errorMessage.value = ''
   notice.value = ''
   try {
+    if (sharedMode.value) throw new Error(t('share.readOnly'))
     await action()
     if (refreshWorkspace) await refresh()
   } catch (error) {
@@ -480,11 +503,13 @@ async function savePersonDraft(): Promise<void> {
 function openRelatedPerson(
   relationshipType: 'parent' | 'child' | 'spouse', personId: string
 ): void {
+  if (sharedMode.value) return
   pendingRelatedPerson.value = { relationshipType, personId }
   openPerson()
 }
 
 function openPerson(person?: Person): void {
+  if (sharedMode.value) return
   if (!person) personAdditionToken.value++
 
   Object.assign(personDraft, {
@@ -505,6 +530,7 @@ function openPerson(person?: Person): void {
 }
 
 function openRelationship(relationship?: Relationship, sourcePersonId?: string, targetPersonId?: string): void {
+  if (sharedMode.value) return
   const isPersonInTree = (personId: string): boolean => people.value.some(person => person.id === personId)
   const defaultSourcePersonId = (sourcePersonId && isPersonInTree(sourcePersonId) ? sourcePersonId : '') ||
     (isPersonInTree(selectedPersonId.value) ? selectedPersonId.value : '') ||
@@ -578,6 +604,7 @@ async function saveRelationshipDraft(): Promise<void> {
 }
 
 function openEvent(event?: FamilyEvent): void {
+  if (sharedMode.value) return
   Object.assign(eventDraft, {
     id: event?.id || '',
     type: event ? eventTypeLabels.includes(event.type) ? event.type : 'custom' : eventTypeLabels.includes(lastSelectValues.eventType) ? lastSelectValues.eventType : 'other',
@@ -609,6 +636,7 @@ async function saveEventDraft(): Promise<void> {
 }
 
 function openSource(source?: Source): void {
+  if (sharedMode.value) return
   Object.assign(sourceDraft, {
     id: source?.id || '', title: source?.title || '', author: source?.author || '',
     publication: source?.publication || '', url: source?.url || '', archiveReference: source?.archiveReference || '', notes: source?.notes || ''
@@ -633,6 +661,7 @@ async function saveSourceDraft(): Promise<void> {
 }
 
 function openField(field?: CustomFieldDefinition): void {
+  if (sharedMode.value) return
   Object.assign(fieldDraft, {
     id: field?.id || '', name: field?.name || '', key: field?.key || '',
     target: field?.target || lastSelectValues.fieldTarget, type: field?.type || lastSelectValues.fieldType,
@@ -740,6 +769,7 @@ async function dropSidebarFiles(event: DragEvent): Promise<void> {
   if (!isFileDrag(event)) return
   fileDragDepth = 0
   isFileDragActive.value = false
+  if (sharedMode.value) return
   const files = Array.from(event.dataTransfer?.files || [])
   if (selectedPerson.value) await uploadFiles(files)
 }
@@ -817,6 +847,95 @@ async function downloadBackup(): Promise<void> {
     const reason = error instanceof Error ? error.message : String(error)
     errorMessage.value = t('errors.save', { reason })
   }
+}
+
+async function shareActiveTree(): Promise<void> {
+  if (!activeTreeId.value || sharedMode.value) return
+  shareBusy.value = true
+  errorMessage.value = ''
+  notice.value = ''
+  try {
+    shareLink.value = await createShareLink(activeTreeId.value)
+    const tokens = getShareTokens()
+    shareGuestToken.value = tokens.guestToken
+    shareUserToken.value = tokens.userToken
+    notice.value = t('share.created')
+  } catch (error) {
+    errorMessage.value = t('share.failed', { reason: error instanceof Error ? error.message : String(error) })
+  } finally {
+    shareBusy.value = false
+  }
+}
+
+async function copyShareLink(): Promise<void> {
+  if (!shareLink.value) return
+  try {
+    await navigator.clipboard.writeText(shareLink.value)
+    notice.value = t('share.copied')
+  } catch {
+    errorMessage.value = t('share.copyFailed')
+  }
+}
+
+function saveShareSettings(): void {
+  saveShareUserToken(shareUserToken.value)
+  const tokens = getShareTokens()
+  shareGuestToken.value = tokens.guestToken
+  shareUserToken.value = tokens.userToken
+  notice.value = t('share.settingsSaved')
+}
+
+function resetGuestToken(): void {
+  clearShareGuestToken()
+  shareGuestToken.value = ''
+  notice.value = t('share.guestTokenReset')
+}
+
+async function openSharedLink(): Promise<void> {
+  const payload = parseShareHash(window.location.hash)
+  if (!payload) return
+
+  loading.value = true
+  errorMessage.value = ''
+  notice.value = ''
+  try {
+    const snapshot = await loadSharedSnapshot(payload)
+    sharedMode.value = true
+    sharedSnapshotId.value = snapshot.id
+    sharedTreeName.value = snapshot.tree.name
+    sharedImportedAt.value = snapshot.importedAt
+    activeTreeId.value = ''
+    trees.value = []
+    applySnapshotData(snapshot)
+    selectedPersonId.value = snapshot.people[0]?.id || ''
+    verticalBranchRootId.value = selectedPersonId.value
+    verticalBranchHistory.value = []
+    showIsolatedPeople.value = true
+    hiddenRelationshipTypes.value = []
+    focusHops.value = 1
+    layoutSeed.value = 0
+    nodePositions.value = {}
+    visualizer.value = 'network'
+    await refreshMediaUrls()
+    await updateStorageEstimate()
+    notice.value = t('share.loaded')
+  } catch (error) {
+    errorMessage.value = t('share.openFailed', { reason: error instanceof Error ? error.message : String(error) })
+  } finally {
+    loading.value = false
+  }
+}
+
+function exitSharedMode(): void {
+  const url = new URL(window.location.href)
+  url.hash = ''
+  window.history.replaceState({}, '', url.toString())
+  sharedMode.value = false
+  sharedSnapshotId.value = ''
+  sharedTreeName.value = ''
+  sharedImportedAt.value = ''
+  shareLink.value = ''
+  void refresh()
 }
 
 async function chooseBackup(event: Event): Promise<void> {
@@ -931,7 +1050,7 @@ function selectVisualizer(value: 'network' | 'family-tree' | 'vertical-family-tr
 }
 
 async function persistVisualizerPreference(): Promise<void> {
-  if (!activeTreeId.value) return
+  if (!activeTreeId.value || sharedMode.value) return
   try {
     await saveVisualizerPreference(activeTreeId.value, 'workspace', {
       visualizer: visualizer.value,
@@ -1025,11 +1144,20 @@ watch(selectedPersonId, () => {
 
 onMounted(async () => {
   window.addEventListener('keydown', handleKeydown)
+  window.addEventListener('hashchange', () => { void openSharedLink() })
   const savedLocale = localStorage.getItem('family-tree-locale')
   if (savedLocale === 'en' || savedLocale === 'uk') await setLocale(savedLocale)
   try {
     await navigator.storage?.persist?.()
-    await refresh()
+    const tokens = getShareTokens()
+    shareGuestToken.value = tokens.guestToken
+    shareUserToken.value = tokens.userToken
+    const sharedPayload = parseShareHash(window.location.hash)
+    if (sharedPayload) {
+      await openSharedLink()
+    } else {
+      await refresh()
+    }
   } catch (error) {
     errorMessage.value = t('errors.storage', { reason: error instanceof Error ? error.message : String(error) })
   } finally {
@@ -1051,16 +1179,48 @@ onBeforeUnmount(() => {
         <label class="language-label"><span class="sr-only">{{ t('common.language') }}</span><select :value="locale" @change="setLocale(($event.target as HTMLSelectElement).value as 'en' | 'uk')">
           <option value="en">English</option><option value="uk">Українська</option>
         </select></label>
-        <label class="file-action">{{ t('actions.import') }}<input class="sr-only" type="file" accept=".zip,application/zip" @change="chooseBackup"></label>
-        <button type="button" @click="downloadBackup">{{ t('actions.export') }}</button>
+        <label v-if="!sharedMode" class="file-action">{{ t('actions.import') }}<input class="sr-only" type="file" accept=".zip,application/zip" @change="chooseBackup"></label>
+        <button v-if="!sharedMode" type="button" @click="downloadBackup">{{ t('actions.export') }}</button>
+        <button v-if="!sharedMode" type="button" @click="showShareSettings = !showShareSettings">{{ t('share.settings') }}</button>
+        <button v-if="!sharedMode" type="button" :disabled="!activeTreeId || shareBusy" @click="shareActiveTree">{{ shareBusy ? t('share.creating') : t('actions.share') }}</button>
+        <button v-if="sharedMode" type="button" @click="exitSharedMode">{{ t('share.exit') }}</button>
       </div>
     </header>
 
     <div v-if="errorMessage" class="notice error" role="alert">{{ errorMessage }}<button :aria-label="t('common.dismiss')" @click="errorMessage = ''">×</button></div>
     <div v-if="notice" class="notice" role="status">{{ notice }}<button :aria-label="t('common.dismiss')" @click="notice = ''">×</button></div>
 
+    <section v-if="sharedMode" class="notice share-banner" role="status">
+      <span>{{ t('share.readOnlyBanner', { name: sharedTreeName || t('common.unnamedPerson') }) }}</span>
+    </section>
+
+    <section v-if="!sharedMode && (shareLink || shareGuestToken || showShareSettings)" class="share-panel">
+      <div class="share-panel-heading">
+        <div>
+          <p class="eyebrow">{{ t('share.title') }}</p>
+          <p class="muted share-hint">{{ t('share.hint') }}</p>
+        </div>
+        <button type="button" @click="showShareSettings = !showShareSettings">{{ showShareSettings ? t('share.hideSettings') : t('share.settings') }}</button>
+      </div>
+      <div v-if="shareLink" class="share-link-row">
+        <input class="share-link-input" :value="shareLink" readonly :aria-label="t('share.linkLabel')">
+        <button type="button" @click="copyShareLink">{{ t('share.copy') }}</button>
+      </div>
+      <div v-if="showShareSettings" class="share-settings">
+        <label>
+          <span>{{ t('share.userToken') }}</span>
+          <input v-model="shareUserToken" data-bwignore="true" data-lpignore="true" :placeholder="t('share.userTokenPlaceholder')">
+        </label>
+        <div class="share-settings-actions">
+          <button type="button" @click="saveShareSettings">{{ t('share.saveSettings') }}</button>
+          <button type="button" :disabled="!shareGuestToken" @click="resetGuestToken">{{ t('share.resetGuestToken') }}</button>
+          <span class="muted">{{ shareGuestToken ? t('share.guestTokenSaved') : t('share.noGuestToken') }}</span>
+        </div>
+      </div>
+    </section>
+
     <section v-if="loading" class="empty-state"><p>{{ t('app.loading') }}</p></section>
-    <section v-else-if="!trees.length" class="empty-state setup-state">
+    <section v-else-if="!sharedMode && !trees.length" class="empty-state setup-state">
       <p class="eyebrow">{{ t('app.title') }}</p><h1>{{ t('tree.empty') }}</h1>
       <form class="tree-create" data-bwignore="true" data-lpignore="true" @submit.prevent="createTree" @keydown.enter="handleFormEnter">
         <label><span>{{ t('tree.name') }} <span class="required-marker" aria-hidden="true">*</span></span><input v-model="treeDraft.name" data-bwignore="true" data-lpignore="true" required autofocus></label>
@@ -1072,18 +1232,19 @@ onBeforeUnmount(() => {
     <template v-else>
       <div class="toolbar">
         <div class="tree-controls">
-          <select v-model="activeTreeId" :aria-label="t('tree.choose')" @change="refresh">
+          <select v-if="!sharedMode" v-model="activeTreeId" :aria-label="t('tree.choose')" @change="refresh">
             <option v-for="tree in trees" :key="tree.id" :value="tree.id">{{ tree.name }}</option>
           </select>
-          <button type="button" @click="removeTree">{{ t('tree.delete') }}</button>
-          <button type="button" @click="createAdditionalTree">{{ t('tree.add') }}</button>
+          <div v-else class="shared-tree-name"><span class="eyebrow">{{ t('share.sharedTree') }}</span><strong>{{ sharedTreeName }}</strong></div>
+          <button v-if="!sharedMode" type="button" @click="removeTree">{{ t('tree.delete') }}</button>
+          <button v-if="!sharedMode" type="button" @click="createAdditionalTree">{{ t('tree.add') }}</button>
         </div>
         <div class="action-group">
-          <button type="button" @click="openPerson()">＋ {{ t('actions.addPerson') }}</button>
-          <button type="button" :disabled="people.length < 2" @click="openRelationship()">＋ {{ t('actions.addRelationship') }}</button>
-          <button type="button" @click="openEvent()">＋ {{ t('actions.addEvent') }}</button>
-          <button type="button" @click="openSource()">＋ {{ t('actions.addSource') }}</button>
-          <button type="button" @click="openField()">＋ {{ t('actions.addField') }}</button>
+          <button v-if="!sharedMode" type="button" @click="openPerson()">＋ {{ t('actions.addPerson') }}</button>
+          <button v-if="!sharedMode" type="button" :disabled="people.length < 2" @click="openRelationship()">＋ {{ t('actions.addRelationship') }}</button>
+          <button v-if="!sharedMode" type="button" @click="openEvent()">＋ {{ t('actions.addEvent') }}</button>
+          <button v-if="!sharedMode" type="button" @click="openSource()">＋ {{ t('actions.addSource') }}</button>
+          <button v-if="!sharedMode" type="button" @click="openField()">＋ {{ t('actions.addField') }}</button>
         </div>
       </div>
 
@@ -1144,6 +1305,7 @@ onBeforeUnmount(() => {
             :relationship-limit-reached-label="t('graph.relationshipLimitReached')"
             :large-graph-hint="t('visualizer.largeGraph')"
             :show-large-graph-hint="visualizer !== 'vertical-family-tree' && graphIsLimited"
+            :read-only="sharedMode"
             @select-person="selectVisualizerPerson"
             @open-branch="openVerticalFamilyBranch"
             @navigate-branch="navigateVerticalFamilyBranch"
@@ -1152,10 +1314,10 @@ onBeforeUnmount(() => {
             @update-node-positions="updateNodePositions"
             @update-show-isolated-people="updateShowIsolatedPeople"
             @rearrange="rearrangeGraph"
-            @add-person="openPerson()"
-            @add-related-person="openRelatedPerson"
-            @add-relationship="openRelationship(undefined, $event)"
-            @create-relationship="openRelationshipFromConnection"
+            @add-person="sharedMode ? undefined : openPerson()"
+            @add-related-person="sharedMode ? undefined : openRelatedPerson"
+            @add-relationship="sharedMode ? undefined : openRelationship(undefined, $event)"
+            @create-relationship="sharedMode ? undefined : openRelationshipFromConnection"
           />
           <div v-else class="timeline-view">
             <p v-if="!timelineEvents.length" class="muted">{{ t('visualizer.noEvents') }}</p>
@@ -1164,7 +1326,7 @@ onBeforeUnmount(() => {
               <span class="timeline-dot" aria-hidden="true" />
               <div><h3>{{ timelineEntryTitle(entry) }}</h3><p>{{ entry.place }}<span v-if="entry.place && entry.description"> · </span>{{ entry.description }}</p>
                 <button v-for="personId in entry.participantIds" :key="personId" class="text-button" @click="selectVisualizerPerson(personId)">{{ displayName(people.find(person => person.id === personId)!) }}</button>
-                <button v-if="entry.kind === 'event'" class="text-button" @click="openEvent(entry.event)">{{ t('actions.edit') }}</button>
+                <button v-if="entry.kind === 'event' && !sharedMode" class="text-button" @click="openEvent(entry.event)">{{ t('actions.edit') }}</button>
               </div>
             </article>
           </div>
@@ -1180,7 +1342,7 @@ onBeforeUnmount(() => {
         >
           <div v-if="isFileDragActive" class="file-drop-overlay" role="status">{{ t('media.dropToAdd') }}</div>
           <template v-if="selectedPerson">
-            <div class="detail-heading"><div><p class="eyebrow">{{ t('people.title') }}</p><h1>{{ displayName(selectedPerson) }}</h1></div><div class="compact-actions"><button :aria-label="t('actions.edit')" @click="openPerson(selectedPerson)">✎</button><button :aria-label="t('actions.delete')" @click="deleteSelectedPerson">×</button></div></div>
+            <div class="detail-heading"><div><p class="eyebrow">{{ t('people.title') }}</p><h1>{{ displayName(selectedPerson) }}</h1></div><div v-if="!sharedMode" class="compact-actions"><button :aria-label="t('actions.edit')" @click="openPerson(selectedPerson)">✎</button><button :aria-label="t('actions.delete')" @click="deleteSelectedPerson">×</button></div></div>
             <p v-if="selectedPerson.deathPlace" class="detail-line"><strong>{{ t('people.deathPlace') }}:</strong> {{ selectedPerson.deathPlace }}</p>
             <dl class="person-facts">
               <div v-if="selectedPerson.middleName"><dt>{{ t('people.middleName') }}</dt><dd>{{ selectedPerson.middleName }}</dd></div>
@@ -1210,7 +1372,7 @@ onBeforeUnmount(() => {
             <p v-if="selectedPerson.biography" class="bio">{{ selectedPerson.biography }}</p>
 
             <section class="detail-section">
-              <div class="section-heading"><h2>{{ t('relationships.title') }}</h2><button @click="openRelationship()">＋</button></div>
+              <div class="section-heading"><h2>{{ t('relationships.title') }}</h2><button v-if="!sharedMode" @click="openRelationship()">＋</button></div>
               <p v-if="!selectedRelationships.length" class="muted">{{ t('relationships.empty') }}</p>
               <div v-for="group in selectedRelationshipGroups" :key="group.key" class="relationship-group">
                 <h3 class="relationship-group-title">{{ t(`relationships.${group.key}`) }}</h3>
@@ -1219,24 +1381,24 @@ onBeforeUnmount(() => {
                     <strong>{{ displayName(people.find(person => person.id === relationshipOtherPersonId(relationship))!) }}</strong>
                     <small>{{ relationshipPersonLabel(relationship) }}</small>
                   </button>
-                  <button :aria-label="t('actions.edit')" @click="openRelationship(relationship)">✎</button>
-                  <button :aria-label="t('actions.delete')" @click="removeRelationshipRecord(relationship.id)">×</button>
+                  <button v-if="!sharedMode" :aria-label="t('actions.edit')" @click="openRelationship(relationship)">✎</button>
+                  <button v-if="!sharedMode" :aria-label="t('actions.delete')" @click="removeRelationshipRecord(relationship.id)">×</button>
                 </div>
               </div>
             </section>
 
             <section class="detail-section">
-              <div class="section-heading"><h2>{{ t('events.title') }}</h2><button @click="openEvent()">＋</button></div>
+              <div class="section-heading"><h2>{{ t('events.title') }}</h2><button v-if="!sharedMode" @click="openEvent()">＋</button></div>
               <p v-if="!selectedEvents.length" class="muted">{{ t('events.empty') }}</p>
               <div v-for="event in selectedEvents" :key="event.id" class="record-row">
                 <button class="record-copy" @click="openEvent(event)"><strong>{{ event.title }}</strong><small>{{ displayDate(event.date) }}<span v-if="event.date && event.place"> · </span>{{ event.place }}</small></button>
-                <label class="icon-upload" :aria-label="t('actions.uploadMedia')">＋<input class="sr-only" type="file" multiple @change="uploadMedia($event, { eventId: event.id })"></label>
-                <button :aria-label="t('actions.delete')" @click="removeEventRecord(event.id)">×</button>
+                <label v-if="!sharedMode" class="icon-upload" :aria-label="t('actions.uploadMedia')">＋<input class="sr-only" type="file" multiple @change="uploadMedia($event, { eventId: event.id })"></label>
+                <button v-if="!sharedMode" :aria-label="t('actions.delete')" @click="removeEventRecord(event.id)">×</button>
               </div>
             </section>
 
             <section class="detail-section">
-              <div class="section-heading"><h2>{{ t('media.title') }}</h2><label class="icon-upload" :aria-label="t('actions.uploadMedia')">＋<input class="sr-only" type="file" multiple @change="uploadMedia"></label></div>
+              <div class="section-heading"><h2>{{ t('media.title') }}</h2><label v-if="!sharedMode" class="icon-upload" :aria-label="t('actions.uploadMedia')">＋<input class="sr-only" type="file" multiple @change="uploadMedia"></label></div>
               <p v-if="!selectedMedia.length" class="muted">{{ t('media.empty') }}</p>
               <div v-for="item in selectedMedia" :key="item.id" class="media-item">
                 <div class="media-row">
@@ -1249,12 +1411,12 @@ onBeforeUnmount(() => {
                   ><img :src="mediaUrls[item.id]" :alt="item.caption || item.filename"></button>
                   <span v-else class="media-placeholder" aria-hidden="true">▧</span>
                   <div class="media-copy"><strong>{{ item.caption || item.filename }}</strong><small>{{ humanSize(item.size) }} · {{ item.kind }}</small><span v-if="item.isPrimary" class="primary-label">{{ t('actions.primary') }}</span></div>
-                  <input class="media-caption" :aria-label="t('media.caption')" :value="item.caption" data-bwignore="true" data-lpignore="true" :list="autocompleteListId('media', 'caption')" :placeholder="t('media.caption')" @change="updateMediaCaption(item, $event)">
+                  <input v-if="!sharedMode" class="media-caption" :aria-label="t('media.caption')" :value="item.caption" data-bwignore="true" data-lpignore="true" :list="autocompleteListId('media', 'caption')" :placeholder="t('media.caption')" @change="updateMediaCaption(item, $event)">
                   <button :aria-label="t('media.download')" @click="downloadMedia(item)">↓</button>
-                  <button v-if="item.kind === 'photo' && !item.isPrimary" :aria-label="t('actions.primary')" @click="setPrimaryPhoto(item)">☆</button>
-                  <button :aria-label="t('actions.delete')" @click="removeMediaItem(item)">×</button>
+                  <button v-if="!sharedMode && item.kind === 'photo' && !item.isPrimary" :aria-label="t('actions.primary')" @click="setPrimaryPhoto(item)">☆</button>
+                  <button v-if="!sharedMode" :aria-label="t('actions.delete')" @click="removeMediaItem(item)">×</button>
                 </div>
-                <details v-if="mediaFields.length" class="media-custom-fields">
+                <details v-if="!sharedMode && mediaFields.length" class="media-custom-fields">
                   <summary>{{ t('people.customFields') }}</summary>
                   <CustomFieldEditor
                     :values="mediaCustomValues[item.id] || item.customFields"
@@ -1271,17 +1433,17 @@ onBeforeUnmount(() => {
             </section>
 
             <section class="detail-section">
-              <div class="section-heading"><h2>{{ t('sources.title') }}</h2><button @click="openSource()">＋</button></div>
+              <div class="section-heading"><h2>{{ t('sources.title') }}</h2><button v-if="!sharedMode" @click="openSource()">＋</button></div>
               <p v-if="!sources.length" class="muted">{{ t('sources.empty') }}</p>
-              <div v-for="source in sources" :key="source.id" class="record-row"><button class="record-copy" @click="openSource(source)"><strong>{{ source.title }}</strong><small>{{ source.author || source.archiveReference }}</small></button><button :aria-label="t('actions.delete')" @click="removeSourceRecord(source.id)">×</button></div>
+              <div v-for="source in sources" :key="source.id" class="record-row"><button class="record-copy" @click="sharedMode ? undefined : openSource(source)"><strong>{{ source.title }}</strong><small>{{ source.author || source.archiveReference }}</small></button><button v-if="!sharedMode" :aria-label="t('actions.delete')" @click="removeSourceRecord(source.id)">×</button></div>
             </section>
             <p v-if="selectedPerson.notes" class="notes-block"><strong>{{ t('people.notes') }}</strong><br>{{ selectedPerson.notes }}</p>
           </template>
-          <div v-else class="empty-inspector"><p class="eyebrow">{{ activeTree?.name }}</p><h2>{{ t('people.title') }}</h2><p class="muted">{{ t('people.empty') }}</p><button @click="openPerson()">＋ {{ t('actions.addPerson') }}</button></div>
+          <div v-else class="empty-inspector"><p class="eyebrow">{{ activeTree?.name || sharedTreeName }}</p><h2>{{ t('people.title') }}</h2><p class="muted">{{ t('people.empty') }}</p><button v-if="!sharedMode" @click="openPerson()">＋ {{ t('actions.addPerson') }}</button></div>
         </aside>
       </div>
 
-      <footer class="statusbar"><span>{{ storageText }}</span><span class="backup-reminder">{{ t('app.backupReminder') }}</span></footer>
+      <footer class="statusbar"><span>{{ storageText }}</span><span class="backup-reminder">{{ sharedMode ? t('share.readOnly') : t('app.backupReminder') }}</span></footer>
     </template>
 
     <div v-if="panel" class="modal-backdrop" @click.self="panel = null">
@@ -1363,7 +1525,7 @@ onBeforeUnmount(() => {
           <label class="required-toggle"><input v-model="fieldDraft.required" type="checkbox">{{ t('custom.required') }}</label>
           <div class="modal-actions"><button type="button" @click="panel = null">{{ t('actions.cancel') }}</button><button class="primary" type="submit">{{ t('actions.save') }}</button></div>
         </form>
-        <section v-if="panel === 'field' && customFields.length" class="existing-fields"><h3>{{ t('custom.title') }}</h3><div v-for="field in customFields" :key="field.id" class="record-row"><span>{{ field.name }} <small>({{ field.key }})</small></span><button :aria-label="t('actions.edit')" @click="openField(field)">✎</button><button :aria-label="t('actions.delete')" @click="removeField(field.id)">×</button></div></section>
+        <section v-if="panel === 'field' && customFields.length" class="existing-fields"><h3>{{ t('custom.title') }}</h3><div v-for="field in customFields" :key="field.id" class="record-row"><span>{{ field.name }} <small>({{ field.key }})</small></span><button v-if="!sharedMode" :aria-label="t('actions.edit')" @click="openField(field)">✎</button><button v-if="!sharedMode" :aria-label="t('actions.delete')" @click="removeField(field.id)">×</button></div></section>
       </section>
     </div>
 
@@ -1398,6 +1560,19 @@ onBeforeUnmount(() => {
 .timeline-view { min-height: 0; padding: 1.5rem 2rem; overflow: auto; scrollbar-color: var(--color-border-strong) transparent; scrollbar-width: thin; }.timeline-event { display: grid; min-height: 88px; grid-template-columns: 100px 18px minmax(0, 1fr); gap: .75rem; }.timeline-event time { padding-top: .1rem; color: var(--color-text-muted); font-size: var(--font-size-ui); font-variant-numeric: tabular-nums; }.timeline-dot { position: relative; width: 10px; height: 10px; margin-top: .35rem; border: 2px solid var(--color-accent); border-radius: var(--radius-pill); background: var(--color-bg); }.timeline-dot::after { position: absolute; top: 8px; left: 2px; height: 80px; border-left: 1px solid var(--color-border-strong); content: ""; }.timeline-event:last-child .timeline-dot::after { display: none; }.timeline-event h3 { margin: 0; color: var(--color-text-bright); font-size: var(--font-size-subtitle); font-weight: var(--font-weight-medium); }.timeline-event p { margin: .35rem 0; color: var(--color-text-muted); font-size: var(--font-size-ui); }.text-button { min-height: 28px; margin-right: .45rem; padding: 0; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--color-accent); font-size: var(--font-size-ui); }.text-button:hover { background: transparent; color: var(--color-accent-bright); text-decoration: underline; }
 .detail-heading { align-items: flex-start; justify-content: space-between; gap: .75rem; }.detail-heading h1 { max-width: 100%; margin: .15rem 0 .45rem; color: var(--color-text-bright); font-size: var(--font-size-subtitle-lg); font-weight: var(--font-weight-medium); line-height: var(--line-height-display); letter-spacing: var(--letter-spacing-heading); overflow-wrap: anywhere; }.compact-actions { flex: none; }.compact-actions button, .section-heading button, .record-row > button:not(.record-copy), .modal-heading button { min-width: 34px; min-height: 34px; padding: .3rem .5rem; }.eyebrow { margin: .2rem 0; color: var(--color-text-muted); font-size: var(--font-size-caption); }.detail-line, .bio, .notes-block { color: var(--color-text-muted); font-size: var(--font-size-ui); line-height: var(--line-height-body-tight); }.bio { white-space: pre-wrap; }.detail-section { margin-top: .9rem; padding-top: .8rem; border-top: 1px solid var(--color-border); }.section-heading { justify-content: space-between; }.section-heading h2 { margin: .15rem 0; }.record-row { display: flex; min-width: 0; align-items: center; gap: .35rem; padding: .35rem 0; border-top: 1px solid var(--color-border); }.record-copy { flex: 1; overflow: hidden; border-color: transparent; background: transparent; padding: .3rem; text-align: left; }.record-copy:hover { background: var(--color-hover-surface); }.media-item { border-top: 1px solid var(--color-border); }.media-row { display: flex; min-width: 0; align-items: center; gap: .4rem; padding: .5rem 0; }.media-row img, .media-placeholder { width: 48px; height: 48px; flex: none; border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); background: var(--color-surface-elevated); object-fit: cover; }.media-placeholder { display: grid; place-items: center; color: var(--color-text-muted); }.media-copy { flex: 1; overflow: hidden; }.media-row .media-caption { width: 92px; min-width: 0; min-height: 34px; padding: .35rem .5rem; font-size: var(--font-size-caption); }.media-custom-fields { margin: 0 .5rem .6rem; }.media-custom-fields summary { padding: .35rem 0; color: var(--color-text-muted); font-size: var(--font-size-caption); cursor: pointer; }.primary-label { color: var(--color-accent); font-size: var(--font-size-caption); }.icon-upload { display: inline-flex; min-width: 34px; min-height: 34px; align-items: center; justify-content: center; padding: .25rem .5rem; border: 1px solid var(--color-border); border-radius: var(--radius-pill); background: var(--color-surface); color: var(--color-text); cursor: pointer; }.notes-block { padding-top: .8rem; border-top: 1px solid var(--color-border); white-space: pre-wrap; }.empty-inspector { padding-top: 1rem; }.empty-inspector h2 { margin: .5rem 0; color: var(--color-text-bright); font-size: var(--font-size-subtitle); font-weight: var(--font-weight-medium); }.muted { color: var(--color-text-muted); font-size: var(--font-size-ui); line-height: var(--line-height-body-tight); }.statusbar { min-height: 38px; justify-content: flex-start; padding-block: .35rem; border-top: 1px solid var(--color-border); border-bottom: 0; color: var(--color-text-muted); font-size: var(--font-size-caption); }.backup-reminder { margin-left: auto; color: var(--color-text-dim); }
 .empty-state { width: min(480px, calc(100% - 2rem)); margin: auto; padding: 2rem; }.setup-state { border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface); }.setup-state h1 { color: var(--color-text-bright); font-size: var(--font-size-display-section-sm); font-weight: var(--font-weight-medium); letter-spacing: var(--letter-spacing-heading); }.tree-create, .editor-form { display: flex; flex-direction: column; gap: .85rem; }.tree-create label, .editor-form label { display: flex; flex-direction: column; gap: .35rem; color: var(--color-text); font-size: var(--font-size-ui); }.tree-create label:has(:required), .editor-form label:has(:required) { position: relative; padding-left: .7rem; }.tree-create label:has(:required)::before, .editor-form label:has(:required)::before { position: absolute; left: 0; color: var(--color-accent); font-weight: var(--font-weight-semibold); content: "*"; }.tree-create input, .tree-create textarea, .editor-form input:not([type="checkbox"]), .editor-form select, .editor-form textarea { width: 100%; }.tag-field { display: flex; flex-direction: column; gap: .35rem; color: var(--color-text); font-size: var(--font-size-ui); }.notice { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin: .6rem 1rem; padding: .65rem .85rem; border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-text); font-size: var(--font-size-ui); }.notice.error { border-color: var(--color-accent-glow-55); }.modal-backdrop { position: fixed; z-index: calc(var(--z-header) + 1); inset: 0; display: grid; place-items: center; padding: 1rem; background: var(--color-overlay-header); backdrop-filter: blur(8px); }.editor-modal, .confirm-modal { width: min(680px, 100%); max-height: min(90vh, 900px); padding: 1.25rem; overflow: auto; border: 1px solid var(--color-border-strong); border-radius: var(--radius-frame); background: var(--color-surface); }.modal-heading { justify-content: space-between; margin-bottom: 1rem; padding-bottom: .7rem; border-bottom: 1px solid var(--color-border); }.modal-heading h2 { margin: 0; color: var(--color-text-bright); font-size: var(--font-size-subtitle); font-weight: var(--font-weight-medium); }.modal-actions { justify-content: flex-end; margin-top: .5rem; padding-top: .5rem; }.editor-form fieldset { padding: .85rem; border: 1px solid var(--color-border); border-radius: var(--radius-md); }.editor-form legend { padding-inline: .35rem; color: var(--color-text-muted); font-size: var(--font-size-ui); }.form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }.editor-form details { padding: .8rem 0; border-top: 1px solid var(--color-border); }.editor-form summary { margin-bottom: .6rem; color: var(--color-text-heading-soft); font-size: var(--font-size-ui); cursor: pointer; }.editor-form details label { margin-bottom: .65rem; }.editor-form label:has(> input[type="checkbox"]) { flex-direction: row; align-items: center; padding: .35rem 0; }.editor-form input[type="checkbox"], .relationship-filters input { width: 16px; min-width: 16px; height: 16px; min-height: 16px; accent-color: var(--color-accent); }.existing-fields { margin-top: 1rem; padding-top: .75rem; border-top: 1px solid var(--color-border); }.existing-fields h3 { color: var(--color-text-heading-soft); font-size: var(--font-size-ui); font-weight: var(--font-weight-medium); }
+.share-panel { margin: .6rem 1rem 0; padding: .8rem 1rem; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); }
+.share-panel-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
+.share-hint { margin: .25rem 0 0; }
+.share-link-row { display: flex; gap: .6rem; margin-top: .75rem; }
+.share-link-input { flex: 1; min-width: 0; }
+.share-settings { display: flex; flex-direction: column; gap: .75rem; margin-top: .85rem; padding-top: .75rem; border-top: 1px solid var(--color-border); }
+.share-settings label { display: flex; flex-direction: column; gap: .35rem; color: var(--color-text); font-size: var(--font-size-ui); }
+.share-settings input { width: 100%; }
+.share-settings-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
+.share-banner { margin-bottom: 0; }
+.shared-tree-name { display: flex; flex-direction: column; gap: .15rem; }
+.shared-tree-name strong { color: var(--color-text-bright); font-size: var(--font-size-ui); font-weight: var(--font-weight-medium); }
+
 @media (max-width: 1100px) { .workspace-grid { grid-template-columns: 200px minmax(0, 1fr); }.details-panel { display: grid; grid-column: 1 / -1; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 1rem; border-top: 1px solid var(--color-border); border-left: 0; }.detail-heading { grid-column: 1 / -1; }.detail-section { align-self: start; }.statusbar { flex-wrap: wrap; } }
 @media (max-width: 700px) { .topbar { flex-wrap: wrap; padding: .65rem var(--gutter-mobile); }.top-actions { width: 100%; justify-content: flex-end; }.toolbar { align-items: flex-start; padding: .65rem var(--gutter-mobile); }.tree-controls { width: 100%; }.tree-controls select { flex: 1; max-width: none; }.action-group { width: 100%; gap: .4rem; }.action-group button { flex: 1 1 auto; }.workspace-grid { display: flex; min-height: 0; flex-direction: column; overflow: auto; }.people-rail { max-height: 240px; flex: 0 0 auto; border-right: 0; border-bottom: 1px solid var(--color-border); }.visualization { min-height: 0; flex: 0 0 auto; }.details-panel { display: block; flex: 0 0 auto; border-top: 1px solid var(--color-border); border-left: 0; overflow: visible; }.graph-frame { min-height: 420px; flex: 0 0 auto; }.timeline-view { padding: 1rem var(--gutter-mobile); }.timeline-event { grid-template-columns: 76px 14px minmax(0, 1fr); gap: .55rem; }.form-grid { grid-template-columns: 1fr; }.backup-reminder { width: 100%; margin-left: 0; } }
 .person-facts { display: grid; gap: .45rem; margin: .75rem 0; }

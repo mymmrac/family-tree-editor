@@ -34,6 +34,31 @@ function migrateLegacyDate(value: unknown): unknown {
   return { display: value, precision: 'unknown', approximate: false }
 }
 
+export interface SharedTreeSnapshotRecord {
+  id: string
+  treeId: string
+  name: string
+  description?: string
+  createdAt: string
+  updatedAt: string
+}
+
+export interface SharedSnapshotRecord {
+  id: string
+  sourceFileId: string
+  sourceCode?: string
+  fileName: string
+  importedAt: string
+  tree: SharedTreeSnapshotRecord
+  people: Person[]
+  relationships: Relationship[]
+  events: FamilyEvent[]
+  sources: Source[]
+  media: Media[]
+  customFields: CustomFieldDefinition[]
+  relationshipInferenceSuppressions: RelationshipInferenceSuppression[]
+}
+
 export class FamilyTreeDatabase extends Dexie {
   trees!: Table<FamilyTree, string>
   people!: Table<Person, string>
@@ -45,6 +70,7 @@ export class FamilyTreeDatabase extends Dexie {
   mediaFiles!: Table<{ id: string; blob: Blob }, string>
   customFields!: Table<CustomFieldDefinition, string>
   visualizerPreferences!: Table<VisualizerPreference, string>
+  sharedSnapshots!: Table<SharedSnapshotRecord, string>
 
   constructor() {
     super('family-tree')
@@ -112,6 +138,20 @@ export class FamilyTreeDatabase extends Dexie {
       await transaction.table('people').toCollection().modify(person => {
         if (person.gender !== undefined && !genderValues.includes(person.gender)) delete person.gender
       })
+    })
+
+    this.version(5).stores({
+      trees: 'id, updatedAt',
+      people: 'id, treeId, [treeId+givenName], [treeId+familyName], updatedAt',
+      relationships: 'id, treeId, sourcePersonId, targetPersonId, relationshipType, [treeId+sourcePersonId], [treeId+targetPersonId]',
+      relationshipInferenceSuppressions: 'id, treeId',
+      events: 'id, treeId, type, *sourceIds, [treeId+type]',
+      sources: 'id, treeId, title',
+      media: 'id, treeId, kind, *personIds, *eventIds, *relationshipIds',
+      mediaFiles: 'id',
+      customFields: 'id, treeId, target, key, [treeId+target]',
+      visualizerPreferences: 'id, treeId, visualizer, [treeId+visualizer]',
+      sharedSnapshots: 'id, sourceFileId, importedAt'
     })
   }
 }
