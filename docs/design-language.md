@@ -340,7 +340,7 @@ Dark is the default and the only fully specified palette above. Light mode is an
 - **Mechanism:** toggled from the topbar sun/moon button; the choice is persisted in `localStorage` under `family-tree-theme` (same pattern as the locale) and applied before first paint by an inline head script in `nuxt.config.ts`. Dark mode needs no attribute; light sets `<html data-theme="light">`.
 - **Field and surfaces:** pure white field (`--color-bg: #ffffff`), cards one step down (`#fafafa`, `#f4f4f6`) separated by hairline black-alpha borders — cards never rely on shadows; pop shadows (`--shadow-pop`) soften for light.
 - **Accent:** the single periwinkle channel darkens one step (`#3f58d6`) for contrast on white; accent-surface becomes a light tint with dark accent text.
-- **Re-tuned theme tokens:** person chips (`--color-gender-*`), the living-status symbol (`--color-status-living`), relationship edge colors (`--color-edge-<type>`), and the blocking scrim (`--color-scrim` / `--color-on-scrim`) exist in both palettes — never hardcode these values in components.
+- **Re-tuned theme tokens:** person chips (`--color-gender-*`), the living-status symbol (`--color-status-living`), relationship edge colors (`--color-edge-<type>`), the modal backdrop (`--color-modal-backdrop`, a black 40% dim in light vs the frosted white topbar wash), and the blocking scrim (`--color-scrim` / `--color-on-scrim`) exist in both palettes — never hardcode these values in components.
 - **No automatic switching:** `prefers-color-scheme` is deliberately ignored; dark stays the default and light is a user choice.
 
 ---

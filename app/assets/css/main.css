@@ -30,6 +30,7 @@
   --color-border-glass: oklab(0.999994 0.0000455678 0.0000200868 / 0.15);
   --color-border-hover: oklab(0.999994 0.0000455678 0.0000200868 / 0.2);
   --color-overlay-header: oklab(0 0 0 / 0.8);
+  --color-modal-backdrop: oklab(0 0 0 / 0.8);
   --color-hover-surface: oklab(0.999994 0.0000455678 0.0000200868 / 0.08);
   --color-glass-fill: oklab(0.999994 0.0000455678 0.0000200868 / 0.05);
   --color-footer-surface: oklab(0.254717 0 0);
@@ -181,6 +182,7 @@
   --color-border-glass: rgba(0, 0, 0, 0.2);
   --color-border-hover: rgba(0, 0, 0, 0.3);
   --color-overlay-header: rgba(255, 255, 255, 0.85);
+  --color-modal-backdrop: rgba(0, 0, 0, 0.4);
   --color-hover-surface: rgba(0, 0, 0, 0.07);
   --color-glass-fill: rgba(0, 0, 0, 0.06);
 
