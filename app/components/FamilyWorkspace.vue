@@ -1477,7 +1477,7 @@ onBeforeUnmount(() => {
                     @click="openPhoto(item, $event)"
                   ><img :src="mediaUrls[item.id]" :alt="item.caption || item.filename"></button>
                   <span v-else class="media-placeholder" aria-hidden="true"><AppIcon :icon="ImageIcon" :size="20" /></span>
-                  <div class="media-copy"><strong>{{ item.caption || item.filename }}</strong><small>{{ humanSize(item.size) }} · {{ item.kind }}</small></div>
+                  <div class="media-copy"><strong>{{ item.filename }}</strong><small>{{ humanSize(item.size) }} · {{ item.kind }}</small></div>
                   <button :aria-label="t('media.download')" @click="downloadMedia(item)"><AppIcon :icon="Download" /></button>
                   <button v-if="!sharedMode" :aria-label="t('actions.delete')" @click="removeMediaItem(item)"><AppIcon :icon="Trash2" /></button>
                 </div>
