@@ -157,8 +157,8 @@
 :root[data-theme='light'] {
   color-scheme: light;
 
-  --color-bg: #f4f5f8;
-  --color-surface: #e9ebf0;
+  --color-bg: #e9ebf0;
+  --color-surface: #f4f5f8;
   --color-surface-elevated: #ffffff;
   --color-text: #26272b;
   --color-text-muted: #4e5057;
@@ -186,10 +186,10 @@
   --color-hover-surface: rgba(0, 0, 0, 0.09);
   --color-glass-fill: rgba(0, 0, 0, 0.08);
 
-  --color-cta-dark-from: #f2f3f6;
-  --color-cta-dark-to: #e9ebf0;
-  --color-cta-dark-hover-from: #f7f8fa;
-  --color-cta-dark-hover-to: #eef0f4;
+  --color-cta-dark-from: #f5f6f8;
+  --color-cta-dark-to: #eef0f4;
+  --color-cta-dark-hover-from: #f8f9fa;
+  --color-cta-dark-hover-to: #f1f3f6;
   --color-cta-accent-from: #d5ddf7;
   --color-cta-accent-to: #c6d1f4;
 
