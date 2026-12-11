@@ -26,7 +26,7 @@ Each explicitly recorded relationship is represented by an edge.
 - Allow multiple edges between the same two people.
 - Directed relationships (parent, guardian) use arrows.
 - Symmetric relationships (spouse, partner, sibling) do not use arrows.
-- Use one stable, high-contrast color per relationship type; all instances of the same type share a color. Keep biological parent, spouse, and sibling colors clearly distinct.
+- Use one stable, high-contrast color per relationship type; all instances of the same type share a color. Keep biological parent, spouse, and sibling colors clearly distinct. Colors come from `--color-edge-<type>` tokens (see `app/assets/css/main.css`) so light and dark themes can tune them; never hardcode edge colors in components.
 - Display relationship type on hover, keyboard focus, or selection.
 - In the horizontal family-tree layout, selecting a shared parent path highlights the parent pair's paths to all shared children. Selecting an individual child branch highlights only that child's parent relationships and branch.
 - Use different line styles or icons in addition to colors.

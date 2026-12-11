@@ -83,9 +83,9 @@ describe('Vue Flow presentation adapter', () => {
     ]))
 
     expect(colorsByType).toEqual(new Map([
-      ['spouse', '#f472b6'],
-      ['biological_parent', '#38bdf8'],
-      ['sibling', '#fbbf24']
+      ['spouse', 'var(--color-edge-spouse)'],
+      ['biological_parent', 'var(--color-edge-biological-parent)'],
+      ['sibling', 'var(--color-edge-sibling)']
     ]))
   })
 

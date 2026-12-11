@@ -18,20 +18,21 @@ export const relationshipStyles: Record<string, { directed: boolean; style?: Rec
   custom: { directed: true }
 }
 
+// Colors come from theme tokens (see main.css) so light and dark modes can tune them.
 const relationshipTypeColors: Record<string, string> = {
-  biological_parent: '#38bdf8',
-  adoptive_parent: '#a78bfa',
-  foster_parent: '#4ade80',
-  step_parent: '#fb923c',
-  guardian: '#2dd4bf',
-  godparent: '#c084fc',
-  sibling: '#fbbf24',
-  half_sibling: '#f87171',
-  step_sibling: '#a3e635',
-  spouse: '#f472b6',
-  former_spouse: '#e879f9',
-  partner: '#818cf8',
-  custom: '#e5e7eb'
+  biological_parent: 'var(--color-edge-biological-parent)',
+  adoptive_parent: 'var(--color-edge-adoptive-parent)',
+  foster_parent: 'var(--color-edge-foster-parent)',
+  step_parent: 'var(--color-edge-step-parent)',
+  guardian: 'var(--color-edge-guardian)',
+  godparent: 'var(--color-edge-godparent)',
+  sibling: 'var(--color-edge-sibling)',
+  half_sibling: 'var(--color-edge-half-sibling)',
+  step_sibling: 'var(--color-edge-step-sibling)',
+  spouse: 'var(--color-edge-spouse)',
+  former_spouse: 'var(--color-edge-former-spouse)',
+  partner: 'var(--color-edge-partner)',
+  custom: 'var(--color-edge-custom)'
 }
 
 function relationshipEdgeColors(relationships: Relationship[]): Map<string, string> {

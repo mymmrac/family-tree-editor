@@ -63,6 +63,39 @@
   --color-terminal-agent: oklab(1 0 0 / 0.65);
   --color-terminal-chrome: oklab(1 0 0 / 0.55);
   --color-terminal-dot-idle: oklab(1 0 0 / 0.15);
+
+  /* Person chips & status symbols */
+  --color-status-living: #6ee7a0;
+  --color-gender-female-bg: #3b2632;
+  --color-gender-female-text: #f0a3c6;
+  --color-gender-female-border: #8a536b;
+  --color-gender-male-bg: #1b3042;
+  --color-gender-male-text: #8bc8ff;
+  --color-gender-male-border: #426b8a;
+  --color-gender-unspecified-bg: #3a3221;
+  --color-gender-unspecified-text: #f2c66d;
+  --color-gender-other-bg: #2b3045;
+  --color-gender-other-text: #b7a5ff;
+
+  /* Relationship edge colors, one per type */
+  --color-edge-biological-parent: #38bdf8;
+  --color-edge-adoptive-parent: #a78bfa;
+  --color-edge-foster-parent: #4ade80;
+  --color-edge-step-parent: #fb923c;
+  --color-edge-guardian: #2dd4bf;
+  --color-edge-godparent: #c084fc;
+  --color-edge-sibling: #fbbf24;
+  --color-edge-half-sibling: #f87171;
+  --color-edge-step-sibling: #a3e635;
+  --color-edge-spouse: #f472b6;
+  --color-edge-former-spouse: #e879f9;
+  --color-edge-partner: #818cf8;
+  --color-edge-custom: #e5e7eb;
+
+  /* Depth: pop-up shadows and blocking scrims */
+  --shadow-pop: 0 12px 32px oklab(0 0 0 / .5);
+  --color-scrim: oklab(0 0 0 / .82);
+  --color-on-scrim: rgb(255, 255, 255);
   --font-sans: 'IBM Plex Sans', Inter, system-ui, -apple-system, sans-serif;
   --font-mono-terminal: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
   --text-transform-default: none;
@@ -116,6 +149,82 @@
   color: var(--color-text);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
+}
+
+/* Light theme — opt-in via <html data-theme="light">; dark stays the default.
+   Only tokens consumed by the app are re-tuned; see docs/design-language.md. */
+:root[data-theme='light'] {
+  color-scheme: light;
+
+  --color-bg: #ffffff;
+  --color-surface: #fafafa;
+  --color-surface-elevated: #f4f4f6;
+  --color-text: #2f3035;
+  --color-text-muted: #5c5e66;
+  --color-text-dim: rgba(11, 11, 13, 0.45);
+  --color-text-bright: #0b0b0d;
+  --color-text-heading-soft: #3d3f45;
+
+  /* Accent darkens one step for contrast on white */
+  --color-accent: #4a63d8;
+  --color-accent-bright: #3a52c8;
+  --color-accent-surface: #e9edfb;
+  --color-accent-surface-hover: #dfe5f9;
+  --color-accent-glow-12: rgba(74, 99, 216, 0.12);
+  --color-accent-glow-06: rgba(74, 99, 216, 0.06);
+  --color-accent-glow-55: rgba(74, 99, 216, 0.55);
+  --color-accent-glow-25: rgba(74, 99, 216, 0.25);
+  --color-accent-inset: rgba(255, 255, 255, 0.5);
+
+  --color-border: rgba(0, 0, 0, 0.11);
+  --color-border-strong: #d6d7dc;
+  --color-border-glass: rgba(0, 0, 0, 0.15);
+  --color-border-hover: rgba(0, 0, 0, 0.22);
+  --color-overlay-header: rgba(255, 255, 255, 0.85);
+  --color-hover-surface: rgba(0, 0, 0, 0.05);
+  --color-glass-fill: rgba(0, 0, 0, 0.04);
+
+  --color-cta-dark-from: #ededf0;
+  --color-cta-dark-to: #e7e7ea;
+  --color-cta-dark-hover-from: #f2f2f4;
+  --color-cta-dark-hover-to: #eaebed;
+  --color-cta-accent-from: #eaedfb;
+  --color-cta-accent-to: #dfe5f9;
+
+  --color-inset-highlight: rgba(255, 255, 255, 0.7);
+  --color-inset-shadow: rgba(0, 0, 0, 0.05);
+  --color-inset-highlight-strong: rgba(255, 255, 255, 0.9);
+  --color-toggle-track: #e9e9ec;
+
+  --color-status-living: #1a7f37;
+  --color-gender-female-bg: #fbe7f1;
+  --color-gender-female-text: #b03a76;
+  --color-gender-female-border: #e5aec7;
+  --color-gender-male-bg: #e2eefb;
+  --color-gender-male-text: #2364b8;
+  --color-gender-male-border: #a9c8e8;
+  --color-gender-unspecified-bg: #f7efd8;
+  --color-gender-unspecified-text: #8f6a12;
+  --color-gender-other-bg: #ebe7fa;
+  --color-gender-other-text: #6350c8;
+
+  --color-edge-biological-parent: #0284c7;
+  --color-edge-adoptive-parent: #7c3aed;
+  --color-edge-foster-parent: #16a34a;
+  --color-edge-step-parent: #ea580c;
+  --color-edge-guardian: #0d9488;
+  --color-edge-godparent: #9333ea;
+  --color-edge-sibling: #ca8a04;
+  --color-edge-half-sibling: #dc2626;
+  --color-edge-step-sibling: #65a30d;
+  --color-edge-spouse: #db2777;
+  --color-edge-former-spouse: #c026d3;
+  --color-edge-partner: #4f46e5;
+  --color-edge-custom: #6b7280;
+
+  --shadow-pop: 0 12px 32px rgba(0, 0, 0, 0.14), 0 2px 6px rgba(0, 0, 0, 0.08);
+  --color-scrim: rgba(255, 255, 255, 0.9);
+  --color-on-scrim: #0b0b0d;
 }
 
 * { box-sizing: border-box; }

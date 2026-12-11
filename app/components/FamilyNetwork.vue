@@ -605,17 +605,17 @@ function verticalFamilyTreePath(edge: {
 :deep(.node-symbols) { display: flex; flex: 0 0 1.1rem; flex-direction: column; align-items: center; gap: .2rem; }
 :deep(.node-symbol) { display: grid; width: 1.1rem; height: 1.1rem; place-items: center; border-radius: 50%; font-size: var(--font-size-caption); font-weight: var(--font-weight-semibold); line-height: 1; }
 :deep(.node-gender) { background: var(--color-accent-surface); color: var(--color-accent-bright); }
-:deep(.node-gender-female) { background: #3b2632; color: #f0a3c6; }
-:deep(.node-gender-male) { background: #1b3042; color: #8bc8ff; }
-:deep(.node-gender-unspecified) { background: #3a3221; color: #f2c66d; }
-:deep(.node-gender-other) { background: #2b3045; color: #b7a5ff; }
-:deep(.node-status-living) { color: var(--color-terminal-ok); }
+:deep(.node-gender-female) { background: var(--color-gender-female-bg); color: var(--color-gender-female-text); }
+:deep(.node-gender-male) { background: var(--color-gender-male-bg); color: var(--color-gender-male-text); }
+:deep(.node-gender-unspecified) { background: var(--color-gender-unspecified-bg); color: var(--color-gender-unspecified-text); }
+:deep(.node-gender-other) { background: var(--color-gender-other-bg); color: var(--color-gender-other-text); }
+:deep(.node-status-living) { color: var(--color-status-living); }
 :deep(.node-status-deceased) { color: var(--color-text-muted); }
 :deep(.node-status-unknown) { color: var(--color-text-dim); }
 :deep(.node-label) { min-width: 0; overflow-wrap: anywhere; }
 :deep(.vue-flow__node.selected) { border-color: var(--color-accent); background: var(--color-surface-elevated); }
-:deep(.vue-flow__node.person-gender-female:not(.selected)) { border-color: #8a536b; }
-:deep(.vue-flow__node.person-gender-male:not(.selected)) { border-color: #426b8a; }
+:deep(.vue-flow__node.person-gender-female:not(.selected)) { border-color: var(--color-gender-female-border); }
+:deep(.vue-flow__node.person-gender-male:not(.selected)) { border-color: var(--color-gender-male-border); }
 :deep(.node-branch) { position: absolute; top: -19px; left: 50%; z-index: 5; display: flex; height: 15px; min-height: 15px; align-items: center; gap: 3px; padding: 2px 4px; transform: translateX(-50%); border: 0; border-radius: 3px; background: var(--color-surface-elevated); }
 :deep(.node-branch span) { width: 12px; height: 8px; border: 1px solid var(--color-text-dim); border-radius: 2px; background: var(--color-border-strong); }
 :deep(.node-branch:hover span) { border-color: var(--color-accent); background: var(--color-accent-surface); }

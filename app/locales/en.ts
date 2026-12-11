@@ -4,6 +4,8 @@ export default {
         dismiss: "Dismiss",
         unnamedPerson: "Unnamed person",
         dateHint: "Use DD-MM-YYYY for full dates, YYYY for a year, YYYY-MM for a month, or enter an uncertain expression.",
+        lightTheme: "Switch to light theme",
+        darkTheme: "Switch to dark theme",
     },
     app: {
         title: "Family Tree",

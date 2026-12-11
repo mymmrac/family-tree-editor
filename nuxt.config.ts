@@ -21,7 +21,9 @@ export default defineNuxtConfig({
     head: {
       title: 'Family Tree',
       link: [{ rel: 'icon', type: 'image/svg+xml', href: `${appBaseURL}tree-logo.svg` }],
-      meta: [{ name: 'theme-color', content: '#000000' }]
+      meta: [{ name: 'theme-color', content: '#000000' }],
+      // Applies the saved theme before first paint so light mode never flashes dark.
+      script: [{ innerHTML: `try{if(localStorage.getItem('family-tree-theme')==='light')document.documentElement.dataset.theme='light'}catch(e){}` }]
     }
   }
 })
