@@ -11,6 +11,8 @@ export default defineNuxtConfig({
     strategy: 'no_prefix',
     langDir: '../app/locales',
     lazy: true,
+    // Locale detection and persistence are handled in the app via localStorage.
+    detectBrowserLanguage: false,
     locales: [
       { code: 'en', language: 'en-US', file: 'en.ts' },
       { code: 'uk', language: 'uk-UA', file: 'uk.ts' }
@@ -22,8 +24,9 @@ export default defineNuxtConfig({
       title: 'Family Tree',
       link: [{ rel: 'icon', type: 'image/svg+xml', href: `${appBaseURL}tree-logo.svg` }],
       meta: [{ name: 'theme-color', content: '#000000' }],
-      // Applies the saved theme before first paint so light mode never flashes dark.
-      script: [{ innerHTML: `try{if(localStorage.getItem('family-tree-theme')==='light')document.documentElement.dataset.theme='light'}catch(e){}` }]
+      // Applies the saved theme before first paint so the theme never flashes;
+      // on the first visit it falls back to the system color scheme.
+      script: [{ innerHTML: `try{var t=localStorage.getItem('family-tree-theme');if(t==='light'||(!t&&matchMedia('(prefers-color-scheme: light)').matches))document.documentElement.dataset.theme='light'}catch(e){}` }]
     }
   }
 })

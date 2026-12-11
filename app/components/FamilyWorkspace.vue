@@ -1219,9 +1219,17 @@ watch(selectedPersonId, () => {
 onMounted(async () => {
   window.addEventListener('keydown', handleKeydown)
   window.addEventListener('hashchange', () => { void openSharedLink() })
+  // First visit: fall back to the browser language when nothing is saved yet.
   const savedLocale = localStorage.getItem('family-tree-locale')
   if (savedLocale === 'en' || savedLocale === 'uk') await setLocale(savedLocale)
-  if (localStorage.getItem('family-tree-theme') === 'light') theme.value = 'light'
+  else await setLocale(navigator.language?.toLowerCase().startsWith('uk') ? 'uk' : 'en')
+  // First visit: fall back to the system color scheme when nothing is saved yet.
+  const savedTheme = localStorage.getItem('family-tree-theme')
+  if (savedTheme === 'light' || savedTheme === 'dark') theme.value = savedTheme
+  else {
+    theme.value = window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'
+    localStorage.setItem('family-tree-theme', theme.value)
+  }
   try {
     await navigator.storage?.persist?.()
     const tokens = getShareTokens()

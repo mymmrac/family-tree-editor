@@ -341,7 +341,7 @@ Dark is the default and the only fully specified palette above. Light mode is an
 - **Field and surfaces:** gray field (`--color-bg: #e9ebf0`) with lighter panels (`--color-surface: #f4f5f8`) — nodes and cards sit light on the darker canvas; elevated elements (context menus, active tabs, selected nodes, avatars) stay white on top. Separation comes from hairline black-alpha borders (~24%), never shadows; pop shadows (`--shadow-pop`) soften for light.
 - **Accent:** the single periwinkle channel darkens one step (`#3f58d6`) for contrast on white; accent-surface becomes a light tint with dark accent text.
 - **Re-tuned theme tokens:** person chips (`--color-gender-*`), the living-status symbol (`--color-status-living`), relationship edge colors (`--color-edge-<type>`), the modal backdrop (`--color-modal-backdrop`, a black 40% dim in light vs the frosted white topbar wash), and the blocking scrim (`--color-scrim` / `--color-on-scrim`) exist in both palettes — never hardcode these values in components.
-- **No automatic switching:** `prefers-color-scheme` is deliberately ignored; dark stays the default and light is a user choice.
+- **First visit auto-detection:** when no saved choice exists, the system `prefers-color-scheme` is detected (before first paint by the inline head script) and remembered as the starting theme. After that the saved choice always wins — the system preference is not followed again until storage is cleared.
 
 ---
 
