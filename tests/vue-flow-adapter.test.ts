@@ -353,7 +353,8 @@ describe('Vue Flow presentation adapter', () => {
     const gapStart = positions.get(personIds.parent)!.x + 220
     const gapEnd = positions.get(personIds.childA)!.x
 
-    expect(new Set(edgeRoutes).size).toBe(3)
+    // Every cross-generation relationship gets its own route lane.
+    expect(new Set(edgeRoutes).size).toBe(5)
     expect(edgeRoutes.every(routeX => routeX! > gapStart && routeX! < gapEnd)).toBe(true)
   })
 
@@ -385,11 +386,23 @@ describe('Vue Flow presentation adapter', () => {
     for (const relationship of spouseEdges) {
       const sourceY = positions.get(relationship.sourcePersonId)!.y
       const targetY = positions.get(relationship.targetPersonId)!.y
-      expect(Math.abs(sourceY - targetY)).toBe(120)
+      // Partners stack compactly inside their household: one card height (64) plus the 20px partner gap.
+      expect(Math.abs(sourceY - targetY)).toBe(84)
+      expect(graph.edges.find(edge => edge.id === relationship.id)).toMatchObject({ sourceHandle: 'bottom', targetHandle: 'top' })
     }
     expect(new Set(spouseEdges.map(relationship => graph.edges.find(edge => edge.id === relationship.id)?.style?.stroke)).size).toBe(1)
-    expect(new Set(graph.edges.map(edge => `${edge.sourceHandle}:${edge.pathOptions?.offset}`)).size).toBe(relationships.length)
-    expect(graph.edges.every(edge => edge.sourceHandle === edge.targetHandle)).toBe(true)
+
+    // Sibling edges share a column, so they route on opposite sides with their own lanes.
+    const siblingHandles = relationships
+      .filter(relationship => relationship.relationshipType === 'sibling')
+      .map(relationship => {
+        const edge = graph.edges.find(edge => edge.id === relationship.id)
+        return `${edge?.sourceHandle}:${edge?.targetHandle}`
+      })
+    expect(siblingHandles).toEqual(['right:right', 'left:left'])
+    expect(new Set(relationships
+      .filter(relationship => relationship.relationshipType === 'sibling')
+      .map(relationship => graph.edges.find(edge => edge.id === relationship.id)?.data?.routeX)).size).toBe(2)
   })
 
   it('places people without visible relationships in a separate column', () => {

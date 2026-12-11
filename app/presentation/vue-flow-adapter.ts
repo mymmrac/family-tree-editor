@@ -436,6 +436,13 @@ function familyTreePositions(
     .filter(person => relatedPeople.has(person.id))
     .map(person => generations.get(findRoot(person.id)) || 0))
   const isolatedColumn = relatedPeople.size ? rightmostGeneration + 1 : 0
+  // Park groups with no relationships at all in their own column, right of the tree.
+  for (const group of groups) {
+    const groupPeople = peopleByGroup.get(group) || []
+    if (groupPeople.length && groupPeople.every(person => !relatedPeople.has(person.id))) {
+      generations.set(group, isolatedColumn)
+    }
+  }
   const peopleByGeneration = new Map<number, Person[]>()
 
   for (const person of orderedPeople) {
