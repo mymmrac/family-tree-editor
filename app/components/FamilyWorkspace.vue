@@ -1692,7 +1692,7 @@ onBeforeUnmount(() => {
   .brand { flex: 1; min-width: 0; }
   .brand strong { display: none; }
   .topbar-tree-name { display: block; overflow: hidden; color: var(--color-text-bright); font-size: var(--font-size-ui); font-weight: var(--font-weight-medium); text-overflow: ellipsis; white-space: nowrap; }
-  .topbar-controls { display: flex; flex: none; align-items: center; gap: .1rem; }
+  .topbar-controls { display: flex; flex: none; align-items: center; gap: .4rem; }
   .topbar-search, .topbar-menu-btn, .theme-toggle { display: inline-flex; width: 40px; min-width: 40px; height: 40px; min-height: 40px; align-items: center; justify-content: center; padding: 0; border-radius: var(--radius-pill); color: var(--color-text); }
   .top-actions { position: fixed; z-index: 39; top: calc(var(--header-height) + 6px); right: .65rem; display: none; flex-direction: column; align-items: stretch; gap: .5rem; width: min(300px, calc(100vw - 1.3rem)); max-height: calc(100dvh - var(--header-height) - 18px); overflow: auto; padding: .7rem; border: 1px solid var(--color-border-strong); border-radius: var(--radius-lg); background: var(--color-surface); box-shadow: var(--shadow-pop); }
   .top-actions.open { display: flex; }
