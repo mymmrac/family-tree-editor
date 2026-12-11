@@ -22,7 +22,7 @@ export const relationshipTypes = [
 // Graph filters start minimal: only these relationship types are drawn until
 // the user enables more through the visualization filters.
 export const defaultHiddenRelationshipTypes: string[] = relationshipTypes
-  .filter(type => type !== 'biological_parent' && type !== 'spouse')
+  .filter(type => type !== 'biological_parent' && type !== 'spouse' && type !== 'former_spouse' && type !== 'partner')
 
 export const genderValues = ['female', 'male', 'other'] as const
 
