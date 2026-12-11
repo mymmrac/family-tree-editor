@@ -437,10 +437,6 @@ export async function saveMedia(input: unknown, blob: Blob): Promise<Media> {
     if (events.some(event => !event || event.treeId !== media.treeId) || relationships.some(relationship => !relationship || relationship.treeId !== media.treeId)) throw new Error('Media associations must belong to the same family tree')
     await validateSources(media.treeId, media.sourceIds)
     await validateCustomValues(media.treeId, 'media', media.customFields)
-    if (media.isPrimary) {
-      const primary = await familyTreeDatabase.media.where('treeId').equals(media.treeId).toArray()
-      await Promise.all(primary.filter(item => item.isPrimary && item.personIds.some(id => media.personIds.includes(id))).map(item => familyTreeDatabase.media.update(item.id, { isPrimary: false })))
-    }
     await familyTreeDatabase.media.put(media)
     await familyTreeDatabase.mediaFiles.put({ id: media.id, blob })
     await touchFamilyTree(media.treeId)
@@ -513,8 +509,7 @@ export async function deletePerson(treeId: string, personId: string): Promise<{ 
       )).map(item => familyTreeDatabase.media.update(item.id, {
         personIds: item.personIds.filter(id => id !== personId),
         eventIds: item.eventIds.filter(id => !removedEventIds.has(id)),
-        relationshipIds: item.relationshipIds.filter(id => !removedRelationshipIds.has(id)),
-        isPrimary: item.personIds.includes(personId) ? false : item.isPrimary
+        relationshipIds: item.relationshipIds.filter(id => !removedRelationshipIds.has(id))
       })))
       await familyTreeDatabase.people.delete(personId)
       await touchFamilyTree(treeId)

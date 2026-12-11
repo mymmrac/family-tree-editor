@@ -151,6 +151,8 @@ export const mediaSchema = z.strictObject({
   caption: z.string().optional(),
   description: z.string().optional(),
   customFields: z.record(z.string(), z.unknown()).default({}),
+  // Legacy flag from the removed "primary photo" feature; kept so existing
+  // database rows and backups still pass this strict schema.
   isPrimary: z.boolean().default(false),
   createdAt: timestampSchema
 })

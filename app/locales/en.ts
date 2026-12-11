@@ -33,7 +33,6 @@ export default {
         center: "Focus person",
         showAll: "Show all people",
         uploadMedia: "Add attachment",
-        primary: "Set as profile photo",
         share: "Share",
     },
     tree: {

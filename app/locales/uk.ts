@@ -33,7 +33,6 @@ export default {
         center: "Знайти особу",
         showAll: "Показати всіх",
         uploadMedia: "Додати вкладення",
-        primary: "Зробити головним фото",
         share: "Поділитися",
     },
     tree: {
