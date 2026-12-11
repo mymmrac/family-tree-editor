@@ -60,7 +60,7 @@ const searchQuery = ref('')
 const peopleDisplayLimit = ref(200)
 const hiddenRelationshipTypes = ref<string[]>([])
 const relationshipFiltersCustomized = ref(false)
-const focusHops = ref(1)
+const focusHops = ref(2)
 const layoutSeed = ref(0)
 const personAdditionToken = ref(0)
 const nodePositions = ref<Record<string, XYPosition>>({})
@@ -922,7 +922,7 @@ async function openSharedLink(): Promise<void> {
     showIsolatedPeople.value = true
     hiddenRelationshipTypes.value = [...defaultHiddenRelationshipTypes]
     relationshipFiltersCustomized.value = false
-    focusHops.value = 1
+    focusHops.value = 2
     layoutSeed.value = 0
     nodePositions.value = {}
     visualizer.value = 'family-tree'
