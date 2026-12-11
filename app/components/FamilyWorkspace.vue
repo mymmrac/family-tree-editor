@@ -85,7 +85,11 @@ const peopleOpen = ref(false)
 const sheetExpanded = ref(false)
 const fabOpen = ref(false)
 const topMenuOpen = ref(false)
+
+const addMenuOpen = ref(false)
 const searchInput = ref<HTMLInputElement | null>(null)
+
+const importInput = ref<HTMLInputElement | null>(null)
 const restoreSummary = ref('')
 const pendingRestore = ref<Blob | null>(null)
 const shareBusy = ref(false)
@@ -1028,6 +1032,7 @@ function toggleDetailsSheet(): void {
 function openPeopleOverlay(): void {
   fabOpen.value = false
   topMenuOpen.value = false
+  addMenuOpen.value = false
   peopleOpen.value = true
   void nextTick(() => searchInput.value?.focus())
 }
@@ -1190,6 +1195,7 @@ function handleKeydown(event: KeyboardEvent): void {
     else if (showShareModal.value) showShareModal.value = false
     else if (fabOpen.value) fabOpen.value = false
     else if (topMenuOpen.value) topMenuOpen.value = false
+    else if (addMenuOpen.value) addMenuOpen.value = false
     else if (peopleOpen.value) peopleOpen.value = false
     else if (sheetExpanded.value) sheetExpanded.value = false
   }
@@ -1263,18 +1269,21 @@ onBeforeUnmount(() => {
         <label class="language-label"><span class="sr-only">{{ t('common.language') }}</span><select :value="locale" @change="setLocale(($event.target as HTMLSelectElement).value as 'en' | 'uk')">
           <option value="en">English</option><option value="uk">Українська</option>
         </select></label>
-        <label v-if="!sharedMode" class="file-action" @click="topMenuOpen = false"><AppIcon :icon="Upload" />{{ t('actions.import') }}<input class="sr-only" type="file" accept=".zip,application/zip" @change="chooseBackup"></label>
-        <button v-if="!sharedMode" type="button" @click="topMenuOpen = false; downloadBackup()"><AppIcon :icon="Download" />{{ t('actions.export') }}</button>
+        <button v-if="!sharedMode" type="button" @click="topMenuOpen = false; importInput?.click()"><AppIcon :icon="Upload" />{{ t('actions.import') }}</button>
+        <input v-if="!sharedMode" ref="importInput" class="sr-only" type="file" accept=".zip,application/zip" @change="chooseBackup">
+        <button v-if="!sharedMode" type="button" class="menu-export" @click="topMenuOpen = false; downloadBackup()"><AppIcon :icon="Download" />{{ t('actions.export') }}</button>
         <button v-if="!sharedMode" type="button" @click="topMenuOpen = false; showShareModal = true"><AppIcon :icon="Settings" />{{ t('share.settings') }}</button>
         <button v-if="!sharedMode" type="button" :disabled="!activeTreeId || shareBusy" @click="topMenuOpen = false; shareActiveTree()"><AppIcon :icon="Share2" />{{ t('actions.share') }}</button>
         <button v-if="sharedMode" type="button" @click="topMenuOpen = false; exitSharedMode()"><AppIcon :icon="LogOut" />{{ t('share.exit') }}</button>
         <div class="topbar-meta"><span>{{ storageText }}</span><span v-if="!sharedMode">{{ t('app.backupReminder') }}</span></div>
       </div>
+      <button v-if="!sharedMode" type="button" class="topbar-export" @click="downloadBackup()"><AppIcon :icon="Download" />{{ t('actions.export') }}</button>
       <div class="topbar-controls">
+        <button v-if="!sharedMode && trees.length" type="button" class="topbar-add" :aria-label="t('actions.add')" :aria-expanded="addMenuOpen" @click="topMenuOpen = false; addMenuOpen = !addMenuOpen"><AppIcon :icon="addMenuOpen ? X : Plus" /></button>
         <button type="button" class="topbar-search" :aria-label="t('people.search')" @click="openPeopleOverlay"><AppIcon :icon="Search" /></button>
-        <button type="button" class="topbar-menu-btn" :aria-label="t('actions.menu')" :aria-expanded="topMenuOpen" @click="fabOpen = false; topMenuOpen = !topMenuOpen"><AppIcon :icon="topMenuOpen ? X : Ellipsis" /></button>
+        <button type="button" class="topbar-menu-btn" :aria-label="t('actions.menu')" :aria-expanded="topMenuOpen" @click="addMenuOpen = false; fabOpen = false; topMenuOpen = !topMenuOpen"><AppIcon :icon="topMenuOpen ? X : Ellipsis" /></button>
+        <button type="button" class="theme-toggle" :aria-label="theme === 'dark' ? t('common.lightTheme') : t('common.darkTheme')" @click="theme = theme === 'dark' ? 'light' : 'dark'"><AppIcon :icon="theme === 'dark' ? Sun : Moon" /></button>
       </div>
-      <button type="button" class="theme-toggle" :aria-label="theme === 'dark' ? t('common.lightTheme') : t('common.darkTheme')" @click="theme = theme === 'dark' ? 'light' : 'dark'"><AppIcon :icon="theme === 'dark' ? Sun : Moon" /></button>
     </header>
 
     <section v-if="loading" class="empty-state"><p>{{ t('app.loading') }}</p></section>
@@ -1288,24 +1297,6 @@ onBeforeUnmount(() => {
     </section>
 
     <template v-else>
-      <div class="toolbar">
-        <div class="tree-controls">
-          <select v-if="!sharedMode" v-model="activeTreeId" :aria-label="t('tree.choose')" @change="refresh">
-            <option v-for="tree in trees" :key="tree.id" :value="tree.id">{{ tree.name }}</option>
-          </select>
-          <div v-else class="shared-tree-name"><span class="eyebrow">{{ t('share.sharedTree') }}</span><strong>{{ sharedTreeName }}</strong></div>
-          <button v-if="!sharedMode" type="button" @click="removeTree"><AppIcon :icon="Trash2" />{{ t('tree.delete') }}</button>
-          <button v-if="!sharedMode" type="button" @click="createAdditionalTree"><AppIcon :icon="Plus" />{{ t('tree.add') }}</button>
-        </div>
-        <div class="action-group">
-          <button v-if="!sharedMode" type="button" @click="openPerson()"><AppIcon :icon="Plus" />{{ t('actions.addPerson') }}</button>
-          <button v-if="!sharedMode" type="button" :disabled="people.length < 2" @click="openRelationship()"><AppIcon :icon="Plus" />{{ t('actions.addRelationship') }}</button>
-          <button v-if="!sharedMode" type="button" @click="openEvent()"><AppIcon :icon="Plus" />{{ t('actions.addEvent') }}</button>
-          <button v-if="!sharedMode" type="button" @click="openSource()"><AppIcon :icon="Plus" />{{ t('actions.addSource') }}</button>
-          <button v-if="!sharedMode" type="button" @click="openField()"><AppIcon :icon="Plus" />{{ t('actions.addField') }}</button>
-        </div>
-      </div>
-
       <div class="workspace-grid">
         <aside class="people-rail" :class="{ open: peopleOpen }" :aria-label="t('people.title')">
           <label class="search-box"><span class="sr-only">{{ t('people.search') }}</span><input ref="searchInput" v-model="searchQuery" type="search" data-bwignore="true" data-lpignore="true" :placeholder="t('people.search')"></label>
@@ -1523,6 +1514,16 @@ onBeforeUnmount(() => {
     </template>
 
     <div v-if="topMenuOpen" class="fab-backdrop" aria-hidden="true" @click="topMenuOpen = false" />
+    <template v-if="!sharedMode && addMenuOpen">
+      <div class="fab-backdrop" aria-hidden="true" @click="addMenuOpen = false" />
+      <div class="add-menu" role="menu" :aria-label="t('actions.add')">
+        <button type="button" role="menuitem" @click="addMenuOpen = false; openPerson()"><AppIcon :icon="Plus" />{{ t('actions.addPerson') }}</button>
+        <button type="button" role="menuitem" :disabled="people.length < 2" @click="addMenuOpen = false; openRelationship()"><AppIcon :icon="Plus" />{{ t('actions.addRelationship') }}</button>
+        <button type="button" role="menuitem" @click="addMenuOpen = false; openEvent()"><AppIcon :icon="Plus" />{{ t('actions.addEvent') }}</button>
+        <button type="button" role="menuitem" @click="addMenuOpen = false; openSource()"><AppIcon :icon="Plus" />{{ t('actions.addSource') }}</button>
+        <button type="button" role="menuitem" @click="addMenuOpen = false; openField()"><AppIcon :icon="Plus" />{{ t('actions.addField') }}</button>
+      </div>
+    </template>
 
     <div v-if="panel" class="modal-backdrop" @click.self="panel = null">
       <section class="editor-modal" role="dialog" aria-modal="true" :aria-labelledby="`dialog-title-${panel}`">
@@ -1654,13 +1655,30 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .workspace { display: flex; height: 100vh; height: 100dvh; min-width: 0; min-height: 0; flex-direction: column; overflow: hidden; background: var(--color-bg); color: var(--color-text); }
-.topbar, .toolbar, .statusbar { display: flex; flex: 0 0 auto; align-items: center; justify-content: space-between; gap: 1rem; padding-inline: var(--gutter-desktop); border-bottom: 1px solid var(--color-border); }
+.topbar, .statusbar { display: flex; flex: 0 0 auto; align-items: center; justify-content: space-between; gap: 1rem; padding-inline: var(--gutter-desktop); border-bottom: 1px solid var(--color-border); }
 .theme-toggle { display: inline-flex; width: 36px; min-width: 36px; height: 36px; padding: 0; align-items: center; justify-content: center; }
 .topbar { position: sticky; z-index: var(--z-header); top: 0; min-height: var(--header-height); background: var(--color-overlay-header); backdrop-filter: blur(var(--blur-header)); }
-.brand, .top-actions, .action-group, .tree-controls, .rail-heading, .section-heading, .detail-heading, .compact-actions, .modal-heading, .modal-actions { display: flex; align-items: center; gap: .6rem; }
-.brand { gap: .75rem; color: var(--color-text-bright); font-size: var(--font-size-ui); }.brand strong { font-weight: var(--font-weight-medium); }.brand-mark { display: block; width: 32px; height: 32px; object-fit: contain; }
-.top-actions { gap: .5rem; }.top-actions button, .file-action { min-height: 36px; font-size: var(--font-size-ui); }.file-action { display: inline-flex; align-items: center; gap: .4rem; padding: 7px 14px; border: 1px solid var(--color-border); border-radius: var(--radius-pill); background: linear-gradient(to right bottom, var(--color-cta-dark-from), var(--color-cta-dark-to)); box-shadow: var(--color-inset-highlight) 1px 1px 0 0 inset, var(--color-inset-shadow) -1px -1px 0 0 inset; color: var(--color-text); cursor: pointer; transition: background var(--transition-fast); }.file-action:hover { background: linear-gradient(to right bottom, var(--color-cta-dark-hover-from), var(--color-cta-dark-hover-to)); }
-.toolbar { min-height: 62px; flex-wrap: wrap; padding-block: .6rem; background: var(--color-bg); }.tree-controls { flex-wrap: wrap; }.tree-controls select { max-width: min(260px, 40vw); }.action-group { flex-wrap: wrap; }.action-group button { font-size: var(--font-size-ui); }.primary { border-color: transparent; background: linear-gradient(to right bottom, var(--color-cta-accent-from), var(--color-cta-accent-to)); box-shadow: var(--color-accent-inset) 1px 1px 0 0 inset, var(--color-inset-shadow) -1px -1px 0 0 inset; color: var(--color-accent); }.primary:hover { background: var(--color-accent-surface-hover); color: var(--color-accent-bright); }
+.brand, .rail-heading, .section-heading, .detail-heading, .compact-actions, .modal-heading, .modal-actions { display: flex; align-items: center; gap: .6rem; }
+.brand { flex: 1; min-width: 0; gap: .75rem; color: var(--color-text-bright); font-size: var(--font-size-ui); }.brand strong { font-weight: var(--font-weight-medium); }.brand-mark { display: block; width: 32px; height: 32px; object-fit: contain; }
+.topbar-tree-name { display: block; overflow: hidden; color: var(--color-text-bright); font-size: var(--font-size-ui); font-weight: var(--font-weight-medium); text-overflow: ellipsis; white-space: nowrap; }
+.topbar-controls { display: flex; flex: none; align-items: center; gap: .6rem; }
+.topbar-add { display: inline-flex; width: 36px; min-width: 36px; height: 36px; padding: 0; align-items: center; justify-content: center; border-color: var(--color-accent-glow-25); background: var(--color-accent-surface); color: var(--color-accent-bright); }
+.topbar-add:hover { background: var(--color-accent-surface-hover); }
+.topbar-export { flex: none; font-size: var(--font-size-ui); }
+.topbar-search, .topbar-menu-btn { display: inline-flex; width: 36px; min-width: 36px; height: 36px; padding: 0; align-items: center; justify-content: center; }
+.top-actions { position: fixed; z-index: 39; top: calc(var(--header-height) + 6px); right: .65rem; display: none; flex-direction: column; align-items: stretch; gap: .5rem; width: min(300px, calc(100vw - 1.3rem)); max-height: calc(100dvh - var(--header-height) - 18px); overflow: auto; padding: .7rem; border: 1px solid var(--color-border-strong); border-radius: var(--radius-lg); background: var(--color-surface); box-shadow: var(--shadow-pop); }
+.top-actions.open { display: flex; }
+.topbar-tree-block { display: flex; flex-direction: column; gap: .5rem; padding-bottom: .6rem; border-bottom: 1px solid var(--color-border); }
+.topbar-tree-actions { display: flex; gap: .5rem; }
+.topbar-tree-actions button { flex: 1; }
+.topbar-tree-block select, .language-label select { width: 100%; }
+.topbar-meta { display: flex; flex-direction: column; gap: .2rem; color: var(--color-text-muted); font-size: var(--font-size-caption); }
+.top-actions button { min-height: 36px; font-size: var(--font-size-ui); }
+.add-menu { position: fixed; z-index: 39; top: calc(var(--header-height) + 6px); right: .65rem; display: flex; min-width: 220px; flex-direction: column; gap: .15rem; padding: .35rem; border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); background: var(--color-surface-elevated); box-shadow: var(--shadow-pop); }
+.add-menu button { display: flex; min-height: 40px; align-items: center; justify-content: flex-start; gap: .55rem; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--color-text); font-size: var(--font-size-ui); text-align: left; }
+.add-menu button:hover { background: var(--color-hover-surface); }
+.add-menu button:disabled { color: var(--color-text-dim); cursor: not-allowed; }
+.fab-backdrop { position: fixed; z-index: 37; inset: 0; background: oklab(0 0 0 / .4); }
 .workspace-grid { display: grid; min-width: 0; min-height: 0; flex: 1; grid-template-columns: 232px minmax(0, 1fr) 320px; overflow: hidden; }.people-rail, .details-panel { min-width: 0; min-height: 0; padding: 1rem; overflow: auto; scrollbar-color: var(--color-border-strong) transparent; scrollbar-width: thin; }.people-rail { border-right: 1px solid var(--color-border); }.details-panel { border-left: 1px solid var(--color-border); background: var(--color-surface); }.search-box { display: block; }.search-box input { width: 100%; border-radius: var(--radius-pill); }.rail-heading { justify-content: space-between; margin: 1rem 0 .6rem; }.rail-heading h2, .section-heading h2 { margin: 0; color: var(--color-text-heading-soft); font-size: var(--font-size-ui); font-weight: var(--font-weight-medium); }.rail-heading span { color: var(--color-text-muted); font-size: var(--font-size-caption); font-variant-numeric: tabular-nums; }
 .person-row { display: flex; width: 100%; min-height: 50px; align-items: center; gap: .65rem; margin-bottom: .2rem; padding: .45rem .5rem; border-color: transparent; border-radius: var(--radius-md); background: transparent; text-align: left; }.person-row:hover { background: var(--color-hover-surface); }.person-row.selected { border-color: var(--color-accent-glow-25); background: var(--color-surface); }.avatar { display: grid; width: 34px; height: 34px; flex: none; place-items: center; border: 1px solid var(--color-border); border-radius: var(--radius-pill); background: var(--color-surface-elevated); color: var(--color-accent); font-size: var(--font-size-caption); font-weight: var(--font-weight-medium); }.person-row-copy, .record-copy, .media-copy { display: flex; min-width: 0; flex-direction: column; gap: .15rem; }.person-row-copy strong, .record-row strong, .media-copy strong { overflow: hidden; color: var(--color-text); font-size: var(--font-size-ui); font-weight: var(--font-weight-medium); text-overflow: ellipsis; white-space: nowrap; }.person-row-copy small, .record-row small, .media-copy small { overflow: hidden; color: var(--color-text-muted); font-size: var(--font-size-caption); text-overflow: ellipsis; white-space: nowrap; }
 .load-more { width: 100%; margin-top: .5rem; color: var(--color-text-muted); font-size: var(--font-size-ui); }.visualization { display: flex; min-width: 0; min-height: 0; flex-direction: column; }.visualization-header { display: flex; min-height: 52px; align-items: center; justify-content: space-between; gap: .75rem; padding: .45rem .8rem; border-bottom: 1px solid var(--color-border); }.visualization-header > button { font-size: var(--font-size-ui); }.view-tabs { display: flex; gap: .15rem; padding: 3px; border-radius: var(--radius-pill); background: var(--color-toggle-track); box-shadow: var(--color-inset-highlight) 1px 1px 0 0 inset, var(--color-inset-shadow) -1px -1px 0 0 inset; }.view-tabs button { min-height: 32px; padding: .3rem .85rem; border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--color-text-muted); font-size: var(--font-size-ui); }.view-tabs button.active { background: var(--color-surface-elevated); color: var(--color-text-bright); }.view-tabs button:hover { color: var(--color-text-bright); }
@@ -1676,32 +1694,22 @@ onBeforeUnmount(() => {
 .share-settings label { display: flex; flex-direction: column; gap: .35rem; color: var(--color-text); font-size: var(--font-size-ui); }
 .share-settings input { width: 100%; }
 .share-settings-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
-.shared-tree-name { display: flex; flex-direction: column; gap: .15rem; }
-.shared-tree-name strong { color: var(--color-text-bright); font-size: var(--font-size-ui); font-weight: var(--font-weight-medium); }
 
 /* Mobile viewer shell (FAB, bottom sheet, overlays) — phones only, hidden elsewhere */
-.topbar-tree-name, .topbar-controls, .topbar-tree-block, .topbar-meta { display: none; }
-.rail-close, .sheet-grab, .sheet-toggle, .view-toggle-icon { display: none; }
-.fab, .fab-cluster, .fab-backdrop, .fab-menu { display: none; }
+.topbar-search, .menu-export, .rail-close, .sheet-grab, .sheet-toggle, .view-toggle-icon { display: none; }
+.fab, .fab-cluster, .fab-menu { display: none; }
 .detail-tools { display: flex; flex: none; align-items: center; gap: .4rem; }
 
 @media (max-width: 1100px) { .workspace-grid { grid-template-columns: 200px minmax(0, 1fr); }.details-panel { display: grid; grid-column: 1 / -1; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 1rem; border-top: 1px solid var(--color-border); border-left: 0; }.detail-heading { grid-column: 1 / -1; }.detail-section { align-self: start; }.statusbar { flex-wrap: wrap; } }
 @media (max-width: 700px) {
   .workspace { --sheet-peek: 76px; }
   .topbar { gap: .4rem; padding-inline: .65rem; }
-  .brand { flex: 1; min-width: 0; }
   .brand strong { display: none; }
-  .topbar-tree-name { display: block; overflow: hidden; color: var(--color-text-bright); font-size: var(--font-size-ui); font-weight: var(--font-weight-medium); text-overflow: ellipsis; white-space: nowrap; }
-  .topbar-controls { display: flex; flex: none; align-items: center; gap: .4rem; }
+  .topbar-controls { gap: .4rem; }
+  .topbar-add { display: none; }
   .topbar-search, .topbar-menu-btn, .theme-toggle { display: inline-flex; width: 40px; min-width: 40px; height: 40px; min-height: 40px; align-items: center; justify-content: center; padding: 0; border-radius: var(--radius-pill); color: var(--color-text); }
-  .top-actions { position: fixed; z-index: 39; top: calc(var(--header-height) + 6px); right: .65rem; display: none; flex-direction: column; align-items: stretch; gap: .5rem; width: min(300px, calc(100vw - 1.3rem)); max-height: calc(100dvh - var(--header-height) - 18px); overflow: auto; padding: .7rem; border: 1px solid var(--color-border-strong); border-radius: var(--radius-lg); background: var(--color-surface); box-shadow: var(--shadow-pop); }
-  .top-actions.open { display: flex; }
-  .topbar-tree-block { display: flex; flex-direction: column; gap: .5rem; padding-bottom: .6rem; border-bottom: 1px solid var(--color-border); }
-  .topbar-tree-actions { display: flex; gap: .5rem; }
-  .topbar-tree-actions button { flex: 1; }
-  .topbar-tree-block select, .language-label select { width: 100%; }
-  .topbar-meta { display: flex; flex-direction: column; gap: .2rem; color: var(--color-text-muted); font-size: var(--font-size-caption); }
-  .toolbar { display: none; }
+  .topbar-export { display: none; }
+  .menu-export { display: inline-flex; }
   .workspace-grid { display: flex; flex-direction: column; overflow: visible; }
   .people-rail { position: fixed; z-index: 39; inset: 0; display: none; overflow: auto; padding: 1rem; padding-top: calc(var(--header-height) + .75rem); border: 0; background: var(--color-bg); }
   .people-rail.open { display: block; }
@@ -1728,7 +1736,6 @@ onBeforeUnmount(() => {
   .fab-cluster.sheet-up { display: none; }
   .fab { display: grid; place-items: center; width: 52px; min-width: 52px; height: 52px; min-height: 52px; padding: 0; border: 1px solid var(--color-accent-glow-25); border-radius: var(--radius-pill); background: var(--color-accent-surface); color: var(--color-accent-bright); box-shadow: var(--color-inset-highlight) 1px 1px 0 0 inset; }
   .fab:active { transform: scale(var(--scale-active)); }
-  .fab-backdrop { position: fixed; z-index: 37; inset: 0; background: oklab(0 0 0 / .4); }
   .fab-menu { display: flex; min-width: 220px; flex-direction: column; gap: .15rem; padding: .35rem; border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); background: var(--color-surface-elevated); box-shadow: var(--shadow-pop); }
   .fab-menu button { display: flex; min-height: 44px; align-items: center; justify-content: flex-start; gap: .55rem; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--color-text); font-size: var(--font-size-ui); text-align: left; }
   .fab-menu button:hover { background: var(--color-hover-surface); }
