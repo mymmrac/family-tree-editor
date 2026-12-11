@@ -343,7 +343,7 @@ function applySnapshotData(snapshot: { tree: { id: string; name: string }; peopl
     focusedView.value = false
   }
   if (!snapshot.people.some(person => person.id === verticalBranchRootId.value)) {
-    verticalBranchRootId.value = selectedPersonId.value || snapshot.people[0]?.id || ''
+    verticalBranchRootId.value = selectedPersonId.value || defaultVerticalBranchRoot(snapshot.people, snapshot.relationships)
     verticalBranchHistory.value = []
   }
 }
@@ -415,7 +415,7 @@ async function refresh(): Promise<void> {
   const savedBranchRoot = preference?.data?.verticalBranchRootId
   verticalBranchRootId.value = typeof savedBranchRoot === 'string' && nextPeople.some(person => person.id === savedBranchRoot)
     ? savedBranchRoot
-    : selectedPersonId.value || nextPeople[0]?.id || ''
+    : selectedPersonId.value || defaultVerticalBranchRoot(nextPeople, nextRelationships)
   const savedBranchHistory = preference?.data?.verticalBranchHistory
   verticalBranchHistory.value = Array.isArray(savedBranchHistory)
     ? savedBranchHistory.filter((personId): personId is string =>
@@ -991,6 +991,26 @@ async function selectVisualizerPerson(id: string): Promise<void> {
   await refreshMediaUrls()
 }
 
+// The default vertical branch root opens the widest possible tree:
+// the person with the most relationships, ties broken by list order.
+function defaultVerticalBranchRoot(people: Person[], relationships: Relationship[]): string {
+  const degree = new Map<string, number>()
+  for (const relationship of relationships) {
+    degree.set(relationship.sourcePersonId, (degree.get(relationship.sourcePersonId) || 0) + 1)
+    degree.set(relationship.targetPersonId, (degree.get(relationship.targetPersonId) || 0) + 1)
+  }
+  let bestId = people[0]?.id || ''
+  let bestDegree = -1
+  for (const person of people) {
+    const count = degree.get(person.id) || 0
+    if (count > bestDegree) {
+      bestDegree = count
+      bestId = person.id
+    }
+  }
+  return bestId
+}
+
 function openVerticalFamilyBranch(personId: string): void {
   if (!personId || personId === verticalBranchRootId.value) return
   verticalBranchHistory.value = [...verticalBranchPath.value]
@@ -1074,7 +1094,7 @@ function loadMorePeople(): void {
 function selectVisualizer(value: 'network' | 'family-tree' | 'vertical-family-tree' | 'timeline'): void {
   visualizer.value = value
   if (value === 'vertical-family-tree' && !people.value.some(person => person.id === verticalBranchRootId.value)) {
-    verticalBranchRootId.value = selectedPersonId.value || people.value[0]?.id || ''
+    verticalBranchRootId.value = selectedPersonId.value || defaultVerticalBranchRoot(people.value, relationships.value)
     verticalBranchHistory.value = []
   }
   void persistVisualizerPreference()
