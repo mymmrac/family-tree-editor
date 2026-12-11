@@ -916,8 +916,9 @@ async function openSharedLink(): Promise<void> {
     activeTreeId.value = ''
     trees.value = []
     applySnapshotData(snapshot)
-    selectedPersonId.value = snapshot.people[0]?.id || ''
-    verticalBranchRootId.value = selectedPersonId.value
+    // A shared tree opens with no context: no person is selected until the viewer picks one.
+    selectedPersonId.value = ''
+    verticalBranchRootId.value = ''
     verticalBranchHistory.value = []
     showIsolatedPeople.value = true
     hiddenRelationshipTypes.value = [...defaultHiddenRelationshipTypes]
